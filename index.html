@@ -1,0 +1,3775 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Semaine 20 — L'Expédition de Géométria</title>
+
+  <!-- Polices lisibles à distance (TNI & tablettes) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- React 18 & Babel Standalone via CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script>
+    // Configuration personnalisée de Tailwind pour le thème Aventure Narrative
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'Nunito', 'sans-serif'],
+            body: ['Nunito', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            parchment: '#FBF7EF',
+            sand: '#F2E9D8',
+            explorer: {
+              50: '#F0FDFA',
+              100: '#CCFBF1',
+              500: '#14B8A6',
+              600: '#0D9488',
+              700: '#0F766E',
+              800: '#115E59',
+            },
+            treasure: {
+              100: '#FEF3C7',
+              400: '#FBBF24',
+              500: '#F59E0B',
+              600: '#D97706',
+              700: '#B45309',
+            },
+            ink: '#1E293B',
+          },
+          borderWidth: {
+            3: '3px',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Arrière-plan façon carte d'explorateur très douce et contrastée pour projecteur */
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #FBF7EF;
+      background-image:
+        radial-gradient(rgba(180, 145, 95, 0.16) 1.5px, transparent 1.5px),
+        linear-gradient(180deg, #FFFDF8 0%, #F7EFE0 100%);
+      background-size: 28px 28px, 100% 100%;
+      color: #1E293B;
+      font-family: 'Nunito', sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+    }
+
+    /* Animations fluides */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.95) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3.5s ease-in-out infinite;
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.12); opacity: 0.78; }
+    }
+    .animate-pulse-soft {
+      animation: pulseRing 1.5s ease-in-out infinite;
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+    }
+    .confetti-piece {
+      position: fixed;
+      top: -16px;
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      z-index: 999;
+      pointer-events: none;
+      animation: confettiFall linear forwards;
+    }
+
+    /* Curseur géant pour TNI / tablette */
+    input[type="range"].big-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 18px;
+      border-radius: 999px;
+      background: #E2D6C1;
+      outline: none;
+      border: 2px solid #CBD5E1;
+    }
+    input[type="range"].big-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #0D9488;
+      border: 4px solid #FFFFFF;
+      box-shadow: 0 4px 12px rgba(15, 118, 110, 0.45);
+      cursor: pointer;
+    }
+    input[type="range"].big-slider::-moz-range-thumb {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #0D9488;
+      border: 4px solid #FFFFFF;
+      box-shadow: 0 4px 12px rgba(15, 118, 110, 0.45);
+      cursor: pointer;
+    }
+
+    /* Boutons tactiles 3D style aventure */
+    .btn-adventure {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .btn-adventure:active {
+      transform: translateY(3px);
+    }
+
+    .touch-canvas {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+    /* =========================================================================
+       1. UTILITAIRES AUDIO & MATHÉMATIQUES
+    ========================================================================= */
+
+    // Générateur de sons doux via Web Audio API (aucun fichier externe requis)
+    const SoundManager = (() => {
+      let ctx = null;
+      const getCtx = () => {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      };
+
+      const playTone = (freq, duration, type = 'sine', startDelay = 0, vol = 0.12) => {
+        try {
+          const audioCtx = getCtx();
+          if (!audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.001, audioCtx.currentTime + startDelay);
+          gain.gain.exponentialRampToValueAtTime(vol, audioCtx.currentTime + startDelay + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + startDelay + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(audioCtx.currentTime + startDelay);
+          osc.stop(audioCtx.currentTime + startDelay + duration + 0.03);
+        } catch (e) {
+          // Ignore les erreurs audio sur navigateurs restreints
+        }
+      };
+
+      return {
+        click(enabled) {
+          if (!enabled) return;
+          playTone(520, 0.07, 'triangle', 0, 0.06);
+        },
+        correct(enabled) {
+          if (!enabled) return;
+          playTone(523.25, 0.14, 'triangle', 0, 0.12);
+          playTone(659.25, 0.14, 'triangle', 0.1, 0.12);
+          playTone(783.99, 0.28, 'triangle', 0.2, 0.14);
+        },
+        wrong(enabled) {
+          if (!enabled) return;
+          playTone(260, 0.16, 'sine', 0, 0.1);
+          playTone(210, 0.24, 'sine', 0.12, 0.1);
+        },
+        win(enabled) {
+          if (!enabled) return;
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, idx) => playTone(n, idx === 3 ? 0.45 : 0.16, 'triangle', idx * 0.12, 0.13));
+        }
+      };
+    })();
+
+    // Mélange aléatoire (Fisher-Yates)
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    const ENCOURAGEMENTS = [
+      'Bravo, explorateur !',
+      'Superbe découverte !',
+      'Excellent travail !',
+      'Tu es sur la bonne piste !',
+      'Magnifique, quel œil de lynx !',
+      'Génial, mission réussie !'
+    ];
+
+    /* =========================================================================
+       2. COMPOSANTS UI RÉUTILISABLES (TNI-READY)
+    ========================================================================= */
+
+    // Confettis légers en CSS pur lors d'une victoire
+    function ConfettiOverlay({ active }) {
+      const pieces = useMemo(() => {
+        if (!active) return [];
+        const colors = ['#0D9488', '#F59E0B', '#E11D48', '#2563EB', '#16A34A', '#9333EA'];
+        return Array.from({ length: 34 }, (_, i) => ({
+          id: i,
+          left: Math.random() * 100,
+          delay: Math.random() * 0.6,
+          duration: 2.2 + Math.random() * 1.4,
+          color: colors[i % colors.length],
+          size: 10 + Math.random() * 8
+        }));
+      }, [active]);
+
+      if (!active) return null;
+      return (
+        <div aria-hidden="true">
+          {pieces.map((p) => (
+            <div
+              key={p.id}
+              className="confetti-piece"
+              style={{
+                left: `${p.left}vw`,
+                backgroundColor: p.color,
+                width: `${p.size}px`,
+                height: `${p.size}px`,
+                animationDelay: `${p.delay}s`,
+                animationDuration: `${p.duration}s`
+              }}
+            />
+          ))}
+        </div>
+      );
+    }
+
+    // Mascotte exploratrice en SVG (sans URL externe)
+    function ExplorerBadge({ mood = 'happy', size = 64 }) {
+      return (
+        <svg width={size} height={size} viewBox="0 0 80 80" className="shrink-0 drop-shadow-md">
+          <circle cx="40" cy="40" r="38" fill="#FEF3C7" stroke="#D97706" strokeWidth="4" />
+          {/* Chapeau d'explorateur */}
+          <ellipse cx="40" cy="30" rx="26" ry="7" fill="#92400E" />
+          <path d="M22 29 C22 14, 58 14, 58 29 Z" fill="#B45309" stroke="#78350F" strokeWidth="2" />
+          <rect x="23" y="24" width="34" height="5" rx="2" fill="#0D9488" />
+          {/* Visage */}
+          <circle cx="40" cy="46" r="18" fill="#FDE68A" stroke="#D97706" strokeWidth="2" />
+          {/* Yeux */}
+          <circle cx="33" cy="44" r="3" fill="#1E293B" />
+          <circle cx="47" cy="44" r="3" fill="#1E293B" />
+          <circle cx="34" cy="43" r="1" fill="#FFFFFF" />
+          <circle cx="48" cy="43" r="1" fill="#FFFFFF" />
+          {/* Joues */}
+          <ellipse cx="28" cy="50" rx="3.5" ry="2" fill="#FB7185" opacity="0.55" />
+          <ellipse cx="52" cy="50" rx="3.5" ry="2" fill="#FB7185" opacity="0.55" />
+          {/* Sourire */}
+          {mood === 'happy' && (
+            <path d="M33 52 Q40 59 47 52" fill="none" stroke="#1E293B" strokeWidth="3" strokeLinecap="round" />
+          )}
+          {mood === 'think' && (
+            <path d="M35 54 Q40 52 45 54" fill="none" stroke="#1E293B" strokeWidth="3" strokeLinecap="round" />
+          )}
+          {mood === 'cheer' && (
+            <path d="M32 51 Q40 62 48 51 Z" fill="#E11D48" stroke="#1E293B" strokeWidth="2" />
+          )}
+        </svg>
+      );
+    }
+
+    // Bandeau narratif en haut de chaque mission
+    function MissionBanner({ icon, title, story, completed }) {
+      return (
+        <div className="bg-gradient-to-r from-amber-50 via-white to-teal-50 border-4 border-amber-300/80 rounded-3xl p-5 md:p-6 shadow-md flex flex-col sm:flex-row items-center gap-4 md:gap-6">
+          <div className="flex items-center justify-center w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-amber-100 border-2 border-amber-400 text-4xl md:text-5xl shrink-0 animate-float">
+            {icon}
+          </div>
+          <div className="flex-1 text-center sm:text-left">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
+              <h2 className="text-2xl md:text-3xl font-display font-bold text-slate-900">
+                {title}
+              </h2>
+              {completed && (
+                <span className="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-800 border-2 border-emerald-400 px-3 py-1 rounded-full text-lg font-extrabold">
+                  🏅 Médaille obtenue !
+                </span>
+              )}
+            </div>
+            <p className="text-lg md:text-2xl text-slate-700 font-semibold mt-1 leading-snug">
+              {story}
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    // Sous-navigation aérée : Découverte / Laboratoire / Défi
+    function SubNav({ active, onChange, labels, soundOn }) {
+      const items = [
+        { id: 'theorie', icon: '📖', label: labels.theorie },
+        { id: 'labo', icon: '🧪', label: labels.labo },
+        { id: 'quiz', icon: '🏆', label: labels.quiz },
+      ];
+      return (
+        <div className="flex flex-wrap justify-center gap-3 md:gap-4 my-6">
+          {items.map((item) => {
+            const isActive = active === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => { SoundManager.click(soundOn); onChange(item.id); }}
+                className={`btn-adventure flex items-center gap-2.5 px-6 py-3.5 md:px-8 md:py-4 rounded-2xl font-display font-bold text-xl md:text-2xl border-4 shadow-md cursor-pointer ${
+                  isActive
+                    ? 'bg-explorer-600 text-white border-explorer-800 shadow-[0_5px_0_#115E59]'
+                    : 'bg-white text-slate-800 border-amber-300 hover:bg-amber-50 shadow-[0_5px_0_#D9C39E]'
+                }`}
+              >
+                <span className="text-2xl md:text-3xl">{item.icon}</span>
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
+
+    // Boîte de rétroaction immédiate (Verte ✅ / Rouge ❌)
+    function FeedbackBox({ type, title, message, onNext, nextLabel = 'Question suivante →' }) {
+      const isOk = type === 'success';
+      return (
+        <div
+          className={`animate-pop rounded-3xl p-5 md:p-6 border-4 shadow-md mt-5 flex flex-col md:flex-row items-center justify-between gap-4 ${
+            isOk
+              ? 'bg-emerald-50 border-emerald-500 text-emerald-950'
+              : 'bg-rose-50 border-rose-500 text-rose-950'
+          }`}
+        >
+          <div className="flex items-start gap-4 text-left w-full">
+            <span className="text-4xl md:text-5xl shrink-0">{isOk ? '✅' : '❌'}</span>
+            <div>
+              <p className="text-2xl md:text-3xl font-display font-bold leading-tight">{title}</p>
+              <p className="text-xl md:text-2xl font-semibold mt-1 leading-snug">{message}</p>
+            </div>
+          </div>
+          {onNext && (
+            <button
+              onClick={onNext}
+              className={`btn-adventure shrink-0 w-full md:w-auto px-7 py-4 rounded-2xl text-xl md:text-2xl font-display font-bold text-white border-4 cursor-pointer ${
+                isOk
+                  ? 'bg-emerald-600 border-emerald-800 hover:bg-emerald-700 shadow-[0_4px_0_#065F46]'
+                  : 'bg-rose-600 border-rose-800 hover:bg-rose-700 shadow-[0_4px_0_#9F1239]'
+              }`}
+            >
+              {nextLabel}
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    // Écran de fin de défi avec score et bouton Recommencer
+    function QuizCompleteCard({ score, total, medalName, onRestart, soundOn }) {
+      const pct = Math.round((score / total) * 100);
+      const excellent = pct >= 80;
+      return (
+        <div className="animate-pop bg-white border-4 border-amber-400 rounded-3xl p-8 md:p-10 text-center shadow-xl max-w-3xl mx-auto">
+          <div className="flex justify-center mb-4">
+            <ExplorerBadge mood={excellent ? 'cheer' : 'happy'} size={110} />
+          </div>
+          <h3 className="text-3xl md:text-5xl font-display font-bold text-slate-900 mb-3">
+            {excellent ? 'Mission accomplie !' : 'Bel effort, continue !'}
+          </h3>
+          <p className="text-2xl md:text-3xl font-extrabold text-explorer-700 mb-4">
+            Tu as réussi {score} question{score > 1 ? 's' : ''} sur {total} du premier coup !
+          </p>
+          <div className="inline-flex items-center gap-3 bg-amber-100 border-4 border-amber-400 rounded-2xl px-6 py-4 mb-6">
+            <span className="text-4xl">{excellent ? '🏅' : '⭐'}</span>
+            <span className="text-xl md:text-2xl font-display font-bold text-amber-900">
+              {excellent
+                ? `Tu as débloqué la ${medalName} !`
+                : 'Rejoue pour décrocher la médaille (80 % et plus) !'}
+            </span>
+          </div>
+          <div className="flex flex-wrap justify-center gap-4">
+            <button
+              onClick={() => { SoundManager.click(soundOn); onRestart(); }}
+              className="btn-adventure bg-explorer-600 hover:bg-explorer-700 text-white border-4 border-explorer-800 shadow-[0_5px_0_#115E59] px-8 py-4 rounded-2xl text-2xl font-display font-bold cursor-pointer"
+            >
+              🔄 Recommencer avec de nouveaux défis
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    /* =========================================================================
+       3. COMPOSANTS GÉOMÉTRIQUES SVG — MISSION 1 : LES ANGLES
+    ========================================================================= */
+
+    // Détermine le type d'angle à partir de sa mesure en degrés
+    function classifyAngle(deg) {
+      if (Math.abs(deg - 90) <= 2) return 'droit';
+      if (deg >= 178) return 'plat';
+      return deg < 90 ? 'aigu' : 'obtus';
+    }
+
+    const ANGLE_META = {
+      droit: {
+        label: 'Angle droit',
+        color: '#059669',
+        bgClass: 'bg-emerald-100',
+        borderClass: 'border-emerald-500',
+        textClass: 'text-emerald-800',
+        shortDef: 'Un angle formé de deux demi-droites perpendiculaires.',
+        sheetTip: 'Les deux demi-droites sont parfaitement alignées avec les côtés du coin de la feuille.',
+        examples: [
+          { id: 'cadre', name: 'Le coin d’un cadre' },
+          { id: 'porte', name: 'Le coin d’une porte' },
+          { id: 'fenetre', name: 'Le coin d’une fenêtre' },
+        ],
+      },
+      aigu: {
+        label: 'Angle aigu',
+        color: '#0284C7',
+        bgClass: 'bg-sky-100',
+        borderClass: 'border-sky-500',
+        textClass: 'text-sky-800',
+        shortDef: 'Un angle plus petit qu’un angle droit.',
+        sheetTip: 'Une seule demi-droite est alignée avec la feuille : l’autre est cachée sous la feuille !',
+        examples: [
+          { id: 'crayon', name: 'La mine d’un crayon' },
+          { id: 'carotte', name: 'La pointe d’une carotte' },
+          { id: 'sapin', name: 'Le sommet d’un sapin' },
+        ],
+      },
+      obtus: {
+        label: 'Angle obtus',
+        color: '#7C3AED',
+        bgClass: 'bg-purple-100',
+        borderClass: 'border-purple-500',
+        textClass: 'text-purple-800',
+        shortDef: 'Un angle plus grand qu’un angle droit.',
+        sheetTip: 'Une seule demi-droite est alignée avec la feuille : l’autre dépasse de la feuille !',
+        examples: [
+          { id: 'toit', name: 'Le toit d’une maison' },
+          { id: 'chaise', name: 'Une chaise longue' },
+          { id: 'arret', name: 'Un panneau d’arrêt' },
+        ],
+      },
+      plat: {
+        label: 'Angle plat',
+        color: '#E11D48',
+        bgClass: 'bg-rose-100',
+        borderClass: 'border-rose-500',
+        textClass: 'text-rose-800',
+        shortDef: 'Un angle qui forme une ligne droite parfaite (deux angles droits côte à côte).',
+        sheetTip: 'Le coin de la feuille ne couvre que la moitié de l’angle : les deux demi-droites forment une ligne droite !',
+        examples: [],
+      },
+    };
+
+    // Illustrations vectorielles claires d'objets du quotidien (Québec : panneau ARRÊT!)
+    function RealLifeObjectSVG({ id }) {
+      const common = 'w-full h-36 md:h-40';
+      switch (id) {
+        case 'cadre':
+          return (
+            <svg viewBox="0 0 180 140" className={common}>
+              <rect x="24" y="18" width="132" height="104" rx="4" fill="#FEF3C7" stroke="#92400E" strokeWidth="14" />
+              <path d="M40 96 L72 60 L102 88 L124 68 L142 96 Z" fill="#86EFAC" />
+              <circle cx="122" cy="44" r="10" fill="#FBBF24" />
+              {/* Angle droit surligné */}
+              <path d="M24 90 L24 122 L56 122" fill="none" stroke="#059669" strokeWidth="6" strokeLinecap="round" />
+              <rect x="24" y="102" width="20" height="20" fill="#059669" fillOpacity="0.35" stroke="#059669" strokeWidth="3" />
+            </svg>
+          );
+        case 'porte':
+          return (
+            <svg viewBox="0 0 180 140" className={common}>
+              <rect x="46" y="12" width="88" height="116" fill="#D97706" stroke="#78350F" strokeWidth="6" rx="2" />
+              <rect x="58" y="24" width="64" height="40" fill="#FDE68A" stroke="#92400E" strokeWidth="3" />
+              <rect x="58" y="76" width="64" height="40" fill="#FDE68A" stroke="#92400E" strokeWidth="3" />
+              <circle cx="120" cy="70" r="6" fill="#1E293B" />
+              {/* Angle droit en haut à gauche */}
+              <path d="M46 48 L46 12 L82 12" fill="none" stroke="#059669" strokeWidth="6" strokeLinecap="round" />
+              <rect x="46" y="12" width="20" height="20" fill="#059669" fillOpacity="0.35" stroke="#059669" strokeWidth="3" />
+            </svg>
+          );
+        case 'fenetre':
+          return (
+            <svg viewBox="0 0 180 140" className={common}>
+              <rect x="28" y="18" width="124" height="104" rx="4" fill="#BAE6FD" stroke="#0F766E" strokeWidth="8" />
+              <line x1="90" y1="18" x2="90" y2="122" stroke="#0F766E" strokeWidth="6" />
+              <line x1="28" y1="70" x2="152" y2="70" stroke="#0F766E" strokeWidth="6" />
+              <rect x="90" y="70" width="20" height="20" fill="#059669" fillOpacity="0.35" stroke="#059669" strokeWidth="3" />
+              <path d="M90 106 L90 70 L126 70" fill="none" stroke="#059669" strokeWidth="5" strokeLinecap="round" />
+            </svg>
+          );
+        case 'crayon':
+          return (
+            <svg viewBox="0 0 180 140" className={common}>
+              <g transform="translate(15,12) rotate(-18 75 65)">
+                <rect x="52" y="34" width="96" height="36" fill="#FBBF24" stroke="#B45309" strokeWidth="3" />
+                <polygon points="52,34 10,52 52,70" fill="#FDE68A" stroke="#92400E" strokeWidth="3" />
+                <polygon points="24,46 10,52 24,58" fill="#1E293B" />
+                <rect x="148" y="34" width="16" height="36" rx="4" fill="#FB7185" stroke="#BE123C" strokeWidth="3" />
+                {/* Angle aigu surligné à la pointe */}
+                <path d="M40 39 L10 52 L40 65" fill="none" stroke="#0284C7" strokeWidth="5" strokeLinecap="round" />
+                <path d="M32 42 A24 24 0 0 1 32 62" fill="none" stroke="#0284C7" strokeWidth="4" />
+              </g>
+            </svg>
+          );
+        case 'carotte':
+          return (
+            <svg viewBox="0 0 180 140" className={common}>
+              {/* Feuilles vertes */}
+              <path d="M88 30 C76 8, 62 12, 74 32" fill="#16A34A" />
+              <path d="M90 30 C90 4, 102 6, 94 32" fill="#22C55E" />
+              <path d="M94 32 C108 10, 122 18, 102 36" fill="#15803D" />
+              {/* Carotte */}
+              <polygon points="62,36 118,36 90,126" fill="#F97316" stroke="#C2410C" strokeWidth="4" strokeLinejoin="round" />
+              <line x1="74" y1="60" x2="94" y2="60" stroke="#FED7AA" strokeWidth="4" strokeLinecap="round" />
+              <line x1="82" y1="84" x2="98" y2="84" stroke="#FED7AA" strokeWidth="4" strokeLinecap="round" />
+              {/* Angle aigu à la pointe */}
+              <path d="M76 84 L90 126 L104 84" fill="none" stroke="#0284C7" strokeWidth="5" strokeLinecap="round" />
+              <path d="M81 98 A28 28 0 0 1 99 98" fill="none" stroke="#0284C7" strokeWidth="4" />
+            </svg>
+          );
+        case 'sapin':
+          return (
+            <svg viewBox="0 0 180 140" className={common}>
+              <rect x="80" y="106" width="20" height="24" fill="#78350F" rx="2" />
+              <polygon points="90,46 42,108 138,108" fill="#15803D" stroke="#14532D" strokeWidth="3" />
+              <polygon points="90,16 54,68 126,68" fill="#16A34A" stroke="#14532D" strokeWidth="3" />
+              {/* Angle aigu au sommet */}
+              <path d="M68 48 L90 16 L112 48" fill="none" stroke="#0284C7" strokeWidth="6" strokeLinecap="round" />
+              <path d="M77 35 A24 24 0 0 0 103 35" fill="none" stroke="#0284C7" strokeWidth="4" />
+            </svg>
+          );
+        case 'toit':
+          return (
+            <svg viewBox="0 0 180 140" className={common}>
+              <rect x="38" y="66" width="104" height="58" fill="#FEF3C7" stroke="#92400E" strokeWidth="4" />
+              <rect x="76" y="88" width="28" height="36" fill="#0D9488" stroke="#115E59" strokeWidth="3" />
+              <polygon points="18,68 90,26 162,68" fill="#E11D48" stroke="#9F1239" strokeWidth="4" strokeLinejoin="round" />
+              {/* Angle obtus surligné au faîte */}
+              <path d="M40 55 L90 26 L140 55" fill="none" stroke="#7C3AED" strokeWidth="6" strokeLinecap="round" />
+              <path d="M68 39 A25 25 0 0 0 112 39" fill="none" stroke="#7C3AED" strokeWidth="5" />
+            </svg>
+          );
+        case 'chaise':
+          return (
+            <svg viewBox="0 0 180 140" className={common}>
+              {/* Pieds */}
+              <line x1="42" y1="88" x2="34" y2="120" stroke="#78350F" strokeWidth="7" strokeLinecap="round" />
+              <line x1="112" y1="88" x2="120" y2="120" stroke="#78350F" strokeWidth="7" strokeLinecap="round" />
+              <line x1="142" y1="88" x2="152" y2="120" stroke="#78350F" strokeWidth="7" strokeLinecap="round" />
+              {/* Siège et dossier formant un angle obtus */}
+              <line x1="36" y1="88" x2="108" y2="88" stroke="#0D9488" strokeWidth="12" strokeLinecap="round" />
+              <line x1="108" y1="88" x2="152" y2="34" stroke="#0D9488" strokeWidth="12" strokeLinecap="round" />
+              <path d="M70 88 A38 38 0 0 1 132 58" fill="none" stroke="#7C3AED" strokeWidth="5" />
+              <circle cx="108" cy="88" r="6" fill="#7C3AED" />
+            </svg>
+          );
+        case 'arret':
+          return (
+            <svg viewBox="0 0 180 140" className={common}>
+              <rect x="85" y="102" width="10" height="30" fill="#64748B" />
+              <polygon
+                points="68,18 112,18 140,46 140,86 112,114 68,114 40,86 40,46"
+                fill="#DC2626"
+                stroke="#FFFFFF"
+                strokeWidth="5"
+              />
+              <text x="90" y="73" textAnchor="middle" fill="#FFFFFF" fontSize="22" fontWeight="900" fontFamily="Fredoka, sans-serif">
+                ARRÊT
+              </text>
+              {/* Angle obtus surligné en haut à droite */}
+              <path d="M74 18 L112 18 L138 44" fill="none" stroke="#7C3AED" strokeWidth="7" strokeLinecap="round" />
+              <path d="M88 18 A24 24 0 0 0 129 35" fill="none" stroke="#FBBF24" strokeWidth="5" />
+            </svg>
+          );
+        default:
+          return null;
+      }
+    }
+
+    // Grand diagramme d'angle SVG avec "Coin de la feuille", labels et manipulation tactile
+    function AngleDiagramSVG({
+      degrees = 90,
+      baseDeg = 0,
+      showPaper = false,
+      showMeasure = false,
+      showLabels = false,
+      colorMode = 'typed', // 'typed' | 'neutral'
+      interactive = false,
+      onChangeDegrees = null,
+      maxHeightClass = 'max-h-[360px]'
+    }) {
+      const svgRef = useRef(null);
+      const draggingRef = useRef(false);
+
+      const cx = 220;
+      const cy = 190;
+      const rayLen = 152;
+      const paperSize = 116;
+
+      const type = classifyAngle(degrees);
+      const mainColor = colorMode === 'typed' ? ANGLE_META[type].color : '#0F766E';
+      const rad = (degrees * Math.PI) / 180;
+      const r2x = Math.cos(-rad) * rayLen;
+      const r2y = Math.sin(-rad) * rayLen;
+
+      const arcR = 50;
+      const arcEndX = Math.cos(-rad) * arcR;
+      const arcEndY = Math.sin(-rad) * arcR;
+
+      // Dessine une demi-droite avec sa pointe de flèche vectorielle nette (sans conflit d'ID SVG)
+      const renderRay = (angleRad, color, opts = {}) => {
+        const { dashed = false, length = rayLen, opacity = 1, showArrow = true } = opts;
+        const cos = Math.cos(angleRad);
+        const sin = Math.sin(angleRad);
+        const tipX = cos * length;
+        const tipY = sin * length;
+        const lineEndLen = showArrow ? (dashed ? length - 10 : length - 14) : length;
+        const endX = cos * lineEndLen;
+        const endY = sin * lineEndLen;
+        const angleDeg = (angleRad * 180) / Math.PI;
+        return (
+          <g opacity={opacity}>
+            <line
+              x1="0" y1="0" x2={endX} y2={endY}
+              stroke={color}
+              strokeWidth={dashed ? 4.5 : 9}
+              strokeLinecap="round"
+              strokeDasharray={dashed ? '8 7' : undefined}
+            />
+            {showArrow && (
+              <g transform={`translate(${tipX}, ${tipY}) rotate(${angleDeg})`}>
+                <polygon
+                  points={dashed ? '0,0 -20,-10 -15,0 -20,10' : '0,0 -24,-13 -19,0 -24,13'}
+                  fill={color}
+                  stroke={color}
+                  strokeWidth={dashed ? '1.5' : '2'}
+                  strokeLinejoin="round"
+                />
+              </g>
+            )}
+          </g>
+        );
+      };
+
+      // Calcule la longueur de la demi-droite aiguë cachée sous la feuille
+      const isHiddenByPaper = showPaper && degrees < 88;
+      const paperExitLen = isHiddenByPaper
+        ? Math.min(
+            paperSize / Math.max(Math.cos(rad), 0.001),
+            paperSize / Math.max(Math.sin(rad), 0.001)
+          )
+        : 0;
+
+      // Convertit la position du doigt/curseur en angle (15° à 180°) avec aimantation à 90° et 180°
+      const updateAngleFromPointer = (clientX, clientY) => {
+        if (!interactive || !onChangeDegrees || !svgRef.current) return;
+        const svg = svgRef.current;
+        let x = 0;
+        let y = 0;
+        if (svg.createSVGPoint && svg.getScreenCTM) {
+          const ctm = svg.getScreenCTM();
+          if (ctm) {
+            const pt = svg.createSVGPoint();
+            pt.x = clientX;
+            pt.y = clientY;
+            const svgPt = pt.matrixTransform(ctm.inverse());
+            x = svgPt.x - cx;
+            y = svgPt.y - cy;
+          }
+        } else {
+          const rect = svg.getBoundingClientRect();
+          x = ((clientX - rect.left) / rect.width) * 440 - cx;
+          y = ((clientY - rect.top) / rect.height) * 280 - cy;
+        }
+        // Applique la rotation inverse de baseDeg pour retrouver les coordonnées locales
+        const rotRad = (baseDeg * Math.PI) / 180;
+        const rx = x * Math.cos(rotRad) - y * Math.sin(rotRad);
+        const ry = x * Math.sin(rotRad) + y * Math.cos(rotRad);
+        let deg = (Math.atan2(-ry, rx) * 180) / Math.PI;
+        if (deg < 0) {
+          deg = deg < -90 ? 180 : 15;
+        }
+        deg = Math.max(15, Math.min(180, Math.round(deg)));
+        if (Math.abs(deg - 90) <= 4) deg = 90;
+        if (Math.abs(deg - 180) <= 4) deg = 180;
+        onChangeDegrees(deg);
+      };
+
+      const handlePointerDown = (e) => {
+        if (!interactive) return;
+        e.preventDefault();
+        e.stopPropagation();
+        draggingRef.current = true;
+        if (svgRef.current && svgRef.current.setPointerCapture) {
+          try { svgRef.current.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+        updateAngleFromPointer(e.clientX, e.clientY);
+      };
+
+      const handlePointerMove = (e) => {
+        if (!interactive || !draggingRef.current) return;
+        e.preventDefault();
+        updateAngleFromPointer(e.clientX, e.clientY);
+      };
+
+      const handlePointerUp = (e) => {
+        draggingRef.current = false;
+        if (e && svgRef.current && svgRef.current.releasePointerCapture) {
+          try { svgRef.current.releasePointerCapture(e.pointerId); } catch (err) {}
+        }
+      };
+
+      // Position de la mesure de l'angle
+      const midRad = (-rad) / 2;
+      const labelR = degrees < 35 ? 116 : degrees >= 178 ? 82 : 78;
+      const measX = Math.cos(midRad) * labelR;
+      const measY = Math.sin(midRad) * labelR;
+
+      return (
+        <svg
+          ref={svgRef}
+          viewBox="0 0 440 280"
+          className={`w-full h-auto ${maxHeightClass} ${interactive ? 'touch-canvas cursor-pointer' : ''}`}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+        >
+          <g transform={`translate(${cx}, ${cy}) rotate(${-baseDeg})`}>
+            {/* Arc d'angle, carré d'angle droit ou demi-cercle plat */}
+            {Math.abs(degrees - 90) <= 2 ? (
+              <rect
+                x="0" y="-32" width="32" height="32"
+                fill={mainColor} fillOpacity="0.22"
+                stroke={mainColor} strokeWidth="4"
+              />
+            ) : degrees >= 179.5 ? (
+              <path
+                d={`M 0 0 L ${arcR} 0 A ${arcR} ${arcR} 0 0 0 ${-arcR} 0 Z`}
+                fill={mainColor}
+                fillOpacity="0.2"
+                stroke={mainColor}
+                strokeWidth="4"
+              />
+            ) : (
+              <path
+                d={`M 0 0 L ${arcR} 0 A ${arcR} ${arcR} 0 0 0 ${arcEndX} ${arcEndY} Z`}
+                fill={mainColor}
+                fillOpacity="0.2"
+                stroke={mainColor}
+                strokeWidth="4"
+              />
+            )}
+
+            {/* Demi-droite 2 placée SOUS la feuille uniquement si l'angle est aigu */}
+            {isHiddenByPaper && renderRay(-rad, mainColor)}
+
+            {/* Coin de la feuille (astuce PFEQ!) */}
+            {showPaper && (
+              <g>
+                <rect
+                  x="0"
+                  y={-paperSize}
+                  width={paperSize}
+                  height={paperSize}
+                  fill="#FEF9C3"
+                  fillOpacity="0.9"
+                  stroke="#D97706"
+                  strokeWidth="4"
+                />
+                {/* Lignes de cahier */}
+                <line x1="8" y1={-paperSize + 24} x2={paperSize - 8} y2={-paperSize + 24} stroke="#93C5FD" strokeWidth="2" />
+                <line x1="8" y1={-paperSize + 50} x2={paperSize - 8} y2={-paperSize + 50} stroke="#93C5FD" strokeWidth="2" />
+                <line x1="8" y1={-paperSize + 76} x2={paperSize - 8} y2={-paperSize + 76} stroke="#93C5FD" strokeWidth="2" />
+                {/* Ligne de marge rouge */}
+                <line x1="20" y1={-paperSize + 4} x2="20" y2="-4" stroke="#FB7185" strokeWidth="2" />
+                {/* Mini carré d'angle droit dans le coin de la feuille */}
+                <rect x="0" y="-18" width="18" height="18" fill="none" stroke="#B45309" strokeWidth="2.5" />
+                {/* Si aigu, montrer la ligne cachée en pointillés discrets sous la feuille */}
+                {isHiddenByPaper && renderRay(-rad, mainColor, {
+                  dashed: true,
+                  length: Math.min(rayLen, paperExitLen),
+                  opacity: 0.72,
+                  showArrow: paperExitLen >= rayLen
+                })}
+              </g>
+            )}
+
+            {/* Demi-droite 2 bien visible au premier plan (sans feuille, ou angle droit / obtus / plat) */}
+            {!isHiddenByPaper && renderRay(-rad, mainColor)}
+
+            {/* Demi-droite 1 (base) toujours visible devant */}
+            {renderRay(0, mainColor)}
+
+            {/* Sommet */}
+            <circle cx="0" cy="0" r="10" fill="#FFFFFF" stroke={mainColor} strokeWidth="5" />
+
+            {/* Texte de la mesure en degrés */}
+            {showMeasure && (
+              <g transform={`translate(${measX}, ${measY}) rotate(${baseDeg})`}>
+                <rect x="-28" y="-17" width="56" height="34" rx="10" fill="#FFFFFF" stroke={mainColor} strokeWidth="3" />
+                <text x="0" y="6" textAnchor="middle" fill={mainColor} fontSize="19" fontWeight="900" fontFamily="Fredoka, sans-serif">
+                  {Math.round(degrees)}°
+                </text>
+              </g>
+            )}
+
+            {/* Étiquettes pédagogiques */}
+            {showLabels && (
+              <>
+                <g transform={`translate(-52, 34) rotate(${baseDeg})`}>
+                  <rect x="-46" y="-16" width="92" height="30" rx="8" fill="#1E293B" />
+                  <text x="0" y="5" textAnchor="middle" fill="#FFFFFF" fontSize="15" fontWeight="800">
+                    Sommet
+                  </text>
+                </g>
+                <g transform={`translate(95, 34) rotate(${baseDeg})`}>
+                  <rect x="-56" y="-16" width="112" height="30" rx="8" fill="#0F766E" />
+                  <text x="0" y="5" textAnchor="middle" fill="#FFFFFF" fontSize="15" fontWeight="800">
+                    Demi-droite
+                  </text>
+                </g>
+                <g transform={`translate(-28, -82) rotate(${baseDeg})`}>
+                  <rect x="-56" y="-16" width="112" height="30" rx="8" fill="#0F766E" />
+                  <text x="0" y="5" textAnchor="middle" fill="#FFFFFF" fontSize="15" fontWeight="800">
+                    Demi-droite
+                  </text>
+                </g>
+              </>
+            )}
+
+            {/* Poignée interactive à glisser sur TNI ou tablette (laisse la flèche bien visible) */}
+            {interactive && (
+              <g
+                transform={`translate(${r2x}, ${r2y})`}
+                onPointerDown={handlePointerDown}
+                style={{ cursor: 'grab' }}
+              >
+                <circle r="30" fill={mainColor} fillOpacity="0.16" className="animate-pulse-soft" />
+                <circle r="26" fill="none" stroke="#FFFFFF" strokeWidth="7" opacity="0.92" />
+                <circle r="26" fill="none" stroke={mainColor} strokeWidth="4" />
+                <circle r="34" fill="transparent" />
+              </g>
+            )}
+          </g>
+        </svg>
+      );
+    }
+
+    /* =========================================================================
+       4. ONGLET 1 : LES ANGLES (THÉORIE, LABO, DÉFI)
+    ========================================================================= */
+
+    function AnglesTheory({ soundOn }) {
+      const [selectedType, setSelectedType] = useState('droit');
+      const [showSheet, setShowSheet] = useState(false);
+
+      const sampleDeg = selectedType === 'droit' ? 90 : selectedType === 'aigu' ? 45 : 130;
+      const meta = ANGLE_META[selectedType];
+
+      return (
+        <div className="space-y-6 animate-pop">
+          {/* Définition générale d'un angle */}
+          <div className="bg-white border-4 border-teal-200 rounded-3xl p-6 md:p-8 shadow-md grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+            <div>
+              <span className="inline-block bg-teal-100 text-teal-800 font-extrabold px-4 py-1.5 rounded-full text-lg mb-3">
+                Qu’est-ce qu’un angle ?
+              </span>
+              <h3 className="text-3xl md:text-4xl font-display font-bold text-slate-900 mb-3">
+                La rencontre de deux demi-droites (∠)
+              </h3>
+              <p className="text-xl md:text-2xl text-slate-700 font-semibold leading-relaxed">
+                Un <strong className="text-teal-700">angle (∠)</strong> est formé de deux lignes (demi-droites) qui se rencontrent en un point appelé le <strong className="text-slate-900">sommet</strong>.
+              </p>
+              <p className="text-xl md:text-2xl text-slate-700 font-semibold leading-relaxed mt-3">
+                On peut les classer en 3 familles : <span className="text-emerald-700 font-extrabold">droit</span>, <span className="text-sky-700 font-extrabold">aigu</span> et <span className="text-purple-700 font-extrabold">obtus</span>.
+              </p>
+            </div>
+            <div className="bg-amber-50/70 border-2 border-amber-200 rounded-2xl p-3">
+              <AngleDiagramSVG degrees={55} baseDeg={0} colorMode="neutral" showLabels={true} maxHeightClass="max-h-[250px]" />
+            </div>
+          </div>
+
+          {/* Sélecteur des 3 types d'angles */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {(['droit', 'aigu', 'obtus']).map((type) => {
+              const info = ANGLE_META[type];
+              const active = selectedType === type;
+              const deg = type === 'droit' ? 90 : type === 'aigu' ? 40 : 128;
+              return (
+                <button
+                  key={type}
+                  onClick={() => { SoundManager.click(soundOn); setSelectedType(type); }}
+                  className={`btn-adventure p-5 rounded-3xl border-4 text-center cursor-pointer transition-all ${
+                    active
+                      ? `${info.bgClass} ${info.borderClass} shadow-lg scale-[1.02]`
+                      : 'bg-white border-slate-200 hover:border-amber-300 shadow-sm'
+                  }`}
+                >
+                  <div className="max-w-[170px] mx-auto pointer-events-none">
+                    <AngleDiagramSVG degrees={deg} maxHeightClass="max-h-[115px]" />
+                  </div>
+                  <p className={`text-2xl md:text-3xl font-display font-bold mt-2 ${active ? info.textClass : 'text-slate-800'}`}>
+                    {info.label}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Fiche détaillée de l'angle sélectionné */}
+          <div className={`bg-white border-4 ${meta.borderClass} rounded-3xl p-6 md:p-8 shadow-lg space-y-6`}>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+              <div className="space-y-4">
+                <h3 className={`text-3xl md:text-4xl font-display font-bold ${meta.textClass}`}>
+                  Qu’est-ce qu’un {meta.label.toLowerCase()} ?
+                </h3>
+                <p className="text-2xl text-slate-800 font-bold leading-snug">
+                  {meta.shortDef}
+                </p>
+
+                <div className="bg-amber-50 border-4 border-amber-300 rounded-2xl p-5 space-y-3">
+                  <p className="text-xl md:text-2xl font-display font-bold text-amber-900">
+                    💡 Astuce : Le coin d’une feuille
+                  </p>
+                  <p className="text-lg md:text-xl text-amber-950 font-semibold leading-snug">
+                    Place le coin d’une feuille vis-à-vis du sommet. {meta.sheetTip}
+                  </p>
+                  <button
+                    onClick={() => { SoundManager.click(soundOn); setShowSheet((s) => !s); }}
+                    className={`btn-adventure w-full sm:w-auto px-6 py-3.5 rounded-2xl text-xl font-display font-bold border-4 cursor-pointer ${
+                      showSheet
+                        ? 'bg-amber-500 text-white border-amber-700'
+                        : 'bg-white text-amber-900 border-amber-400 hover:bg-amber-100'
+                    }`}
+                  >
+                    {showSheet ? '🙈 Retirer le coin de la feuille' : '📄 Tester avec le coin de la feuille'}
+                  </button>
+                </div>
+              </div>
+
+              <div className={`${meta.bgClass} border-2 ${meta.borderClass} rounded-3xl p-4`}>
+                <AngleDiagramSVG
+                  degrees={sampleDeg}
+                  showPaper={showSheet}
+                  showMeasure={false}
+                  maxHeightClass="max-h-[290px]"
+                />
+                {showSheet && (
+                  <p className={`text-center text-xl font-extrabold mt-2 ${meta.textClass}`}>
+                    {selectedType === 'droit' && '✔️ Les deux côtés sont alignés avec la feuille !'}
+                    {selectedType === 'aigu' && '👀 L’autre demi-droite est cachée sous la feuille !'}
+                    {selectedType === 'obtus' && '➡️ L’autre demi-droite dépasse de la feuille !'}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Exemples de la vie courante */}
+            <div>
+              <h4 className="text-2xl md:text-3xl font-display font-bold text-slate-800 mb-4">
+                🔍 Exemples autour de toi :
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {meta.examples.map((ex) => (
+                  <div key={ex.id} className="bg-parchment border-3 border-slate-200 rounded-2xl p-4 text-center shadow-sm">
+                    <RealLifeObjectSVG id={ex.id} />
+                    <p className="text-xl font-bold text-slate-800 mt-2">{ex.name}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function AnglesLab({ soundOn }) {
+      const [degrees, setDegrees] = useState(55);
+      const [baseDeg, setBaseDeg] = useState(0);
+      const [showPaper, setShowPaper] = useState(true);
+      const [showMeasure, setShowMeasure] = useState(true);
+      const [hideAnswer, setHideAnswer] = useState(false);
+
+      const type = classifyAngle(degrees);
+      const meta = ANGLE_META[type];
+
+      const reset = () => {
+        SoundManager.click(soundOn);
+        setDegrees(90);
+        setBaseDeg(0);
+        setShowPaper(true);
+        setShowMeasure(true);
+        setHideAnswer(false);
+      };
+
+      const rotateRandom = () => {
+        SoundManager.click(soundOn);
+        setBaseDeg((prev) => (prev === 0 ? 22 : prev === 22 ? -18 : 0));
+      };
+
+      return (
+        <div className="animate-pop bg-white border-4 border-teal-400 rounded-3xl p-6 md:p-8 shadow-lg space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h3 className="text-2xl md:text-3xl font-display font-bold text-slate-900">
+                🛠️ Laboratoire d’angles interactif
+              </h3>
+              <p className="text-xl text-slate-600 font-semibold">
+                Fais glisser la pastille ronde avec ton doigt ou utilise le curseur !
+              </p>
+            </div>
+            <button
+              onClick={reset}
+              className="btn-adventure bg-slate-100 hover:bg-slate-200 text-slate-800 border-3 border-slate-300 px-5 py-3 rounded-2xl text-lg font-display font-bold cursor-pointer shrink-0"
+            >
+              🔄 Recommencer
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-8 bg-parchment border-4 border-amber-200 rounded-3xl p-3 md:p-5">
+              <AngleDiagramSVG
+                degrees={degrees}
+                baseDeg={baseDeg}
+                showPaper={showPaper}
+                showMeasure={showMeasure}
+                interactive={true}
+                onChangeDegrees={setDegrees}
+                maxHeightClass="max-h-[380px]"
+              />
+              {/* Curseur tactile géant */}
+              <div className="px-4 pb-2 pt-3">
+                <input
+                  type="range"
+                  min="15"
+                  max="180"
+                  value={degrees}
+                  onChange={(e) => setDegrees(Number(e.target.value))}
+                  className="big-slider"
+                  aria-label="Ouverture de l'angle en degrés"
+                />
+                <div className="flex justify-between text-base sm:text-lg font-bold text-slate-500 mt-1">
+                  <span>Aigu</span>
+                  <span>Droit (90°)</span>
+                  <span className="hidden sm:inline">Obtus</span>
+                  <span>Plat (180°)</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-4 space-y-4">
+              {/* Diagnostic en direct */}
+              <div className={`rounded-3xl p-5 border-4 text-center ${hideAnswer ? 'bg-slate-100 border-slate-300' : `${meta.bgClass} ${meta.borderClass}`}`}>
+                <p className="text-lg font-extrabold uppercase tracking-wide text-slate-600">
+                  Type d’angle
+                </p>
+                {hideAnswer ? (
+                  <p className="text-3xl font-display font-bold text-slate-500 mt-2">
+                    ❓ Devine-le !
+                  </p>
+                ) : (
+                  <>
+                    <p className={`text-3xl md:text-4xl font-display font-bold mt-1 ${meta.textClass}`}>
+                      {meta.label}
+                    </p>
+                    <p className="text-lg font-bold text-slate-700 mt-2">
+                      {type === 'droit' && 'Égal au coin de la feuille !'}
+                      {type === 'aigu' && 'Plus petit que le coin !'}
+                      {type === 'obtus' && 'Plus grand que le coin !'}
+                      {type === 'plat' && 'Forme une ligne droite (deux angles droits) !'}
+                    </p>
+                  </>
+                )}
+              </div>
+
+              {/* Boutons d'outils TNI */}
+              <div className="grid grid-cols-1 gap-3">
+                <button
+                  onClick={() => { SoundManager.click(soundOn); setShowPaper((s) => !s); }}
+                  className={`btn-adventure w-full py-3.5 px-4 rounded-2xl text-xl font-display font-bold border-4 cursor-pointer ${
+                    showPaper ? 'bg-amber-500 text-white border-amber-700' : 'bg-white text-amber-900 border-amber-400'
+                  }`}
+                >
+                  {showPaper ? '📄 Coin de feuille : ON' : '📄 Coin de feuille : OFF'}
+                </button>
+                <button
+                  onClick={() => { SoundManager.click(soundOn); setShowMeasure((s) => !s); }}
+                  className={`btn-adventure w-full py-3.5 px-4 rounded-2xl text-xl font-display font-bold border-4 cursor-pointer ${
+                    showMeasure ? 'bg-sky-600 text-white border-sky-800' : 'bg-white text-sky-900 border-sky-400'
+                  }`}
+                >
+                  {showMeasure ? '🔢 Degrés : Affichés' : '🔢 Degrés : Cachés'}
+                </button>
+                <button
+                  onClick={() => { SoundManager.click(soundOn); setHideAnswer((h) => !h); }}
+                  className={`btn-adventure w-full py-3.5 px-4 rounded-2xl text-xl font-display font-bold border-4 cursor-pointer ${
+                    hideAnswer ? 'bg-purple-600 text-white border-purple-800' : 'bg-white text-purple-900 border-purple-400'
+                  }`}
+                >
+                  {hideAnswer ? '👁️ Révéler la réponse' : '🫣 Mode devinette TNI'}
+                </button>
+                <button
+                  onClick={rotateRandom}
+                  className="btn-adventure w-full py-3.5 px-4 rounded-2xl text-xl font-display font-bold bg-teal-50 text-teal-900 border-4 border-teal-400 cursor-pointer"
+                >
+                  🔄 Tourner l’angle
+                </button>
+              </div>
+
+              {/* Préréglages rapides */}
+              <div className="flex flex-wrap gap-2 justify-center pt-1">
+                {[30, 60, 90, 120, 150, 180].map((v) => (
+                  <button
+                    key={v}
+                    onClick={() => { SoundManager.click(soundOn); setDegrees(v); }}
+                    className="btn-adventure px-4 py-2 rounded-xl bg-slate-100 hover:bg-amber-100 border-2 border-slate-300 font-bold text-lg cursor-pointer"
+                  >
+                    {v}°
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Générateur de questions aléatoires pour les angles
+    function generateAngleQuestions() {
+      const visualQuestions = [
+        { target: 'aigu', deg: randInt(25, 68), baseDeg: pickRandom([0, 16, -15, 25]) },
+        { target: 'droit', deg: 90, baseDeg: pickRandom([0, 18, -18, 28]) },
+        { target: 'obtus', deg: randInt(112, 155), baseDeg: pickRandom([0, 14, -14, -22]) },
+        { target: pickRandom(['aigu', 'obtus', 'droit']), deg: 0, baseDeg: pickRandom([0, 20, -20]) },
+      ];
+      visualQuestions[3].deg =
+        visualQuestions[3].target === 'droit'
+          ? 90
+          : visualQuestions[3].target === 'aigu'
+            ? randInt(28, 72)
+            : randInt(108, 150);
+
+      const objectPool = [
+        { id: 'cadre', name: 'le coin d’un cadre', answer: 'droit' },
+        { id: 'porte', name: 'le coin d’une porte', answer: 'droit' },
+        { id: 'fenetre', name: 'le coin d’une fenêtre', answer: 'droit' },
+        { id: 'crayon', name: 'la mine d’un crayon', answer: 'aigu' },
+        { id: 'carotte', name: 'la pointe d’une carotte', answer: 'aigu' },
+        { id: 'sapin', name: 'le sommet d’un sapin', answer: 'aigu' },
+        { id: 'toit', name: 'le toit d’une maison', answer: 'obtus' },
+        { id: 'chaise', name: 'une chaise longue ouverte', answer: 'obtus' },
+        { id: 'arret', name: 'le coin d’un panneau d’arrêt', answer: 'obtus' },
+      ];
+      const chosenObjects = shuffleArray(objectPool).slice(0, 2);
+
+      const questions = [
+        ...visualQuestions.map((vq) => ({
+          kind: 'svg',
+          prompt: 'De quel type d’angle s’agit-il ?',
+          deg: vq.deg,
+          baseDeg: vq.baseDeg,
+          correct: vq.target,
+          hint: 'Clique sur « Indice : Coin de la feuille » ! Regarde si l’autre demi-droite est cachée, alignée ou si elle dépasse.',
+        })),
+        ...chosenObjects.map((obj) => ({
+          kind: 'object',
+          prompt: `Quel angle observe-t-on sur ${obj.name} ?`,
+          objectId: obj.id,
+          correct: obj.answer,
+          hint:
+            obj.answer === 'droit'
+              ? 'Imagine le coin d’une feuille posé dans ce coin : il s’aligne parfaitement !'
+              : obj.answer === 'aigu'
+                ? 'Cette pointe est bien plus fermée et petite qu’un coin de feuille.'
+                : 'Cette ouverture est bien plus large et grande qu’un coin de feuille.',
+        })),
+      ];
+
+      return shuffleArray(questions);
+    }
+
+    function AnglesQuiz({ soundOn, onCompleteMedal }) {
+      const [questions, setQuestions] = useState(() => generateAngleQuestions());
+      const [index, setIndex] = useState(0);
+      const [wrongTried, setWrongTried] = useState([]);
+      const [solved, setSolved] = useState(false);
+      const [firstTryScore, setFirstTryScore] = useState(0);
+      const [usePaperHint, setUsePaperHint] = useState(false);
+      const [finished, setFinished] = useState(false);
+      const [encouragement, setEncouragement] = useState('');
+
+      const current = questions[index];
+
+      const restart = () => {
+        setQuestions(generateAngleQuestions());
+        setIndex(0);
+        setWrongTried([]);
+        setSolved(false);
+        setFirstTryScore(0);
+        setUsePaperHint(false);
+        setFinished(false);
+      };
+
+      const handleAnswer = (choice) => {
+        if (solved) return;
+        if (choice === current.correct) {
+          SoundManager.correct(soundOn);
+          setSolved(true);
+          setEncouragement(pickRandom(ENCOURAGEMENTS));
+          if (wrongTried.length === 0) {
+            setFirstTryScore((s) => s + 1);
+          }
+        } else {
+          SoundManager.wrong(soundOn);
+          if (!wrongTried.includes(choice)) {
+            setWrongTried((prev) => [...prev, choice]);
+          }
+        }
+      };
+
+      const nextQuestion = () => {
+        SoundManager.click(soundOn);
+        if (index + 1 >= questions.length) {
+          const finalScore = firstTryScore;
+          setFinished(true);
+          if (finalScore / questions.length >= 0.8) {
+            onCompleteMedal();
+            SoundManager.win(soundOn);
+          }
+        } else {
+          setIndex((i) => i + 1);
+          setWrongTried([]);
+          setSolved(false);
+          setUsePaperHint(false);
+        }
+      };
+
+      if (finished) {
+        return (
+          <QuizCompleteCard
+            score={firstTryScore}
+            total={questions.length}
+            medalName="Médaille de la Boussole"
+            onRestart={restart}
+            soundOn={soundOn}
+          />
+        );
+      }
+
+      const options = [
+        { id: 'aigu', label: 'Angle aigu', sub: 'Plus petit que droit' },
+        { id: 'droit', label: 'Angle droit', sub: 'Comme le coin d’une feuille' },
+        { id: 'obtus', label: 'Angle obtus', sub: 'Plus grand que droit' },
+      ];
+
+      return (
+        <div className="animate-pop bg-white border-4 border-amber-300 rounded-3xl p-6 md:p-8 shadow-lg space-y-6 max-w-4xl mx-auto">
+          {/* Barre de progression */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xl md:text-2xl font-display font-bold text-slate-700">
+              Question {index + 1} / {questions.length}
+            </span>
+            <div className="flex items-center gap-3">
+              <span className="bg-amber-100 border-2 border-amber-400 text-amber-900 font-extrabold px-4 py-1.5 rounded-full text-lg">
+                ⭐ {firstTryScore} réussie{firstTryScore > 1 ? 's' : ''}
+              </span>
+              <button
+                onClick={() => { SoundManager.click(soundOn); restart(); }}
+                className="btn-adventure bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 px-4 py-2 rounded-xl font-bold text-lg cursor-pointer"
+              >
+                🔄 Recommencer
+              </button>
+            </div>
+          </div>
+          <div className="w-full h-4 bg-slate-200 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-explorer-500 transition-all duration-300"
+              style={{ width: `${((index + (solved ? 1 : 0)) / questions.length) * 100}%` }}
+            />
+          </div>
+
+          <h3 className="text-2xl md:text-3xl font-display font-bold text-slate-900 text-center">
+            {current.prompt}
+          </h3>
+
+          {/* Illustration */}
+          <div className="bg-parchment border-4 border-amber-200 rounded-3xl p-4 flex flex-col items-center">
+            {current.kind === 'svg' ? (
+              <>
+                <AngleDiagramSVG
+                  degrees={current.deg}
+                  baseDeg={current.baseDeg}
+                  showPaper={usePaperHint || solved}
+                  showMeasure={solved}
+                  colorMode={solved ? 'typed' : 'neutral'}
+                  maxHeightClass="max-h-[290px]"
+                />
+                {!solved && (
+                  <button
+                    onClick={() => { SoundManager.click(soundOn); setUsePaperHint((h) => !h); }}
+                    className="btn-adventure mt-2 px-5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 border-2 border-amber-400 text-amber-900 font-bold text-lg cursor-pointer"
+                  >
+                    {usePaperHint ? '🙈 Cacher le coin de la feuille' : '💡 Indice : Coin de la feuille'}
+                  </button>
+                )}
+              </>
+            ) : (
+              <div className="w-full max-w-xs py-4">
+                <RealLifeObjectSVG id={current.objectId} />
+              </div>
+            )}
+          </div>
+
+          {/* Boutons de choix géants */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {options.map((opt) => {
+              const isWrong = wrongTried.includes(opt.id);
+              const isRight = solved && opt.id === current.correct;
+              return (
+                <button
+                  key={opt.id}
+                  onClick={() => handleAnswer(opt.id)}
+                  disabled={solved}
+                  className={`btn-adventure p-5 rounded-2xl border-4 text-center cursor-pointer transition-all min-h-[96px] ${
+                    isRight
+                      ? 'bg-emerald-100 border-emerald-600 text-emerald-950 shadow-md scale-[1.02]'
+                      : isWrong
+                        ? 'bg-rose-100 border-rose-500 text-rose-900 opacity-85'
+                        : 'bg-white border-slate-300 hover:border-teal-500 hover:bg-teal-50 text-slate-900 shadow-[0_4px_0_#CBD5E1]'
+                  }`}
+                >
+                  <span className="block text-2xl font-display font-bold">
+                    {isRight ? '✅ ' : isWrong ? '❌ ' : ''}{opt.label}
+                  </span>
+                  <span className="block text-lg font-semibold text-slate-600 mt-1">{opt.sub}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {solved && (
+            <FeedbackBox
+              type="success"
+              title={encouragement}
+              message={`C’est bien un ${ANGLE_META[current.correct].label.toLowerCase()}. ${ANGLE_META[current.correct].sheetTip}`}
+              onNext={nextQuestion}
+              nextLabel={index + 1 === questions.length ? 'Voir mon résultat →' : 'Question suivante →'}
+            />
+          )}
+          {!solved && wrongTried.length > 0 && (
+            <FeedbackBox
+              type="error"
+              title="Pas tout à fait, essaie encore !"
+              message={current.hint}
+            />
+          )}
+        </div>
+      );
+    }
+
+    /* =========================================================================
+       5. COMPOSANTS GÉOMÉTRIQUES SVG — MISSION 2 : LES DROITES
+    ========================================================================= */
+
+    // Prolonge une droite dans le repère SVG
+    function extendSegment(p1, p2, factor = 800) {
+      const dx = p2[0] - p1[0];
+      const dy = p2[1] - p1[1];
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      return [
+        [p1[0] - ux * factor, p1[1] - uy * factor],
+        [p2[0] + ux * factor, p2[1] + uy * factor],
+      ];
+    }
+
+    // Visualisation de deux droites a et b avec options : prolonger, mesurer, coin de feuille, quadrillage
+    function LinesDiagramSVG({
+      lineA, // [[x1,y1],[x2,y2]] en coords viewBox 480x280
+      lineB,
+      showGrid = false,
+      showExtended = false,
+      showDistances = false,
+      showRightAngle = false,
+      showPaper = false,
+      distanceLabel = '2 carrés',
+      distancePoints = [], // [[ax,ay,bx,by], ...]
+      intersectPt = null, // [ix,iy]
+      intersectAngleDeg = 0, // rotation du carré d'angle droit en degrés
+      symbolLabel = null,
+      maxHeightClass = 'max-h-[280px]',
+    }) {
+      const extA = extendSegment(lineA[0], lineA[1], 450);
+      const extB = extendSegment(lineB[0], lineB[1], 450);
+
+      // Milieux pour étiquettes a et b
+      const midA = [(lineA[0][0] + lineA[1][0]) / 2, (lineA[0][1] + lineA[1][1]) / 2];
+      const midB = [(lineB[0][0] + lineB[1][0]) / 2, (lineB[0][1] + lineB[1][1]) / 2];
+
+      return (
+        <svg viewBox="0 0 480 280" className={`w-full h-auto ${maxHeightClass} rounded-2xl bg-white border-2 border-slate-200`}>
+          {/* Quadrillage optionnel */}
+          {showGrid && (
+            <g stroke="#CBD5E1" strokeWidth="1.5">
+              {Array.from({ length: 13 }, (_, i) => (
+                <line key={`v${i}`} x1={i * 40} y1="0" x2={i * 40} y2="280" />
+              ))}
+              {Array.from({ length: 8 }, (_, i) => (
+                <line key={`h${i}`} x1="0" y1={i * 40} x2="480" y2={i * 40} />
+              ))}
+            </g>
+          )}
+
+          {/* Prolongements animés en pointillés */}
+          {showExtended && (
+            <g>
+              <line x1={extA[0][0]} y1={extA[0][1]} x2={extA[1][0]} y2={extA[1][1]} stroke="#1D4ED8" strokeWidth="5" strokeDasharray="10 8" opacity="0.6" />
+              <line x1={extB[0][0]} y1={extB[0][1]} x2={extB[1][0]} y2={extB[1][1]} stroke="#EA580C" strokeWidth="5" strokeDasharray="10 8" opacity="0.6" />
+            </g>
+          )}
+
+          {/* Règles de distance égale à 2 endroits */}
+          {showDistances && distancePoints.map((dp, idx) => {
+            const mx = (dp[0] + dp[2]) / 2;
+            const my = (dp[1] + dp[3]) / 2;
+            return (
+              <g key={idx}>
+                <line x1={dp[0]} y1={dp[1]} x2={dp[2]} y2={dp[3]} stroke="#059669" strokeWidth="5" strokeDasharray="6 5" />
+                <circle cx={dp[0]} cy={dp[1]} r="5" fill="#059669" />
+                <circle cx={dp[2]} cy={dp[3]} r="5" fill="#059669" />
+                <rect x={mx - 42} y={my - 16} width="84" height="32" rx="8" fill="#ECFDF5" stroke="#059669" strokeWidth="2.5" />
+                <text x={mx} y={my + 6} textAnchor="middle" fill="#065F46" fontSize="15" fontWeight="900">
+                  {distanceLabel}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Coin de feuille pour vérifier perpendicularité */}
+          {showPaper && intersectPt && (
+            <g transform={`translate(${intersectPt[0]}, ${intersectPt[1]}) rotate(${intersectAngleDeg})`}>
+              <rect x="0" y="-76" width="76" height="76" fill="#FEF9C3" fillOpacity="0.9" stroke="#D97706" strokeWidth="3.5" />
+              <line x1="6" y1="-52" x2="70" y2="-52" stroke="#93C5FD" strokeWidth="2" />
+              <line x1="6" y1="-28" x2="70" y2="-28" stroke="#93C5FD" strokeWidth="2" />
+              <rect x="0" y="-18" width="18" height="18" fill="none" stroke="#B45309" strokeWidth="2.5" />
+            </g>
+          )}
+
+          {/* Carré d'angle droit à l'intersection */}
+          {showRightAngle && intersectPt && (
+            <g transform={`translate(${intersectPt[0]}, ${intersectPt[1]}) rotate(${intersectAngleDeg})`}>
+              <rect x="0" y="-26" width="26" height="26" fill="#059669" fillOpacity="0.3" stroke="#059669" strokeWidth="4" />
+            </g>
+          )}
+
+          {/* Droite a (Bleue) */}
+          <line x1={lineA[0][0]} y1={lineA[0][1]} x2={lineA[1][0]} y2={lineA[1][1]} stroke="#1D4ED8" strokeWidth="9" strokeLinecap="round" />
+          {/* Droite b (Orange) */}
+          <line x1={lineB[0][0]} y1={lineB[0][1]} x2={lineB[1][0]} y2={lineB[1][1]} stroke="#EA580C" strokeWidth="9" strokeLinecap="round" />
+
+          {/* Point d'intersection s'il est visible */}
+          {intersectPt && (
+            <circle cx={intersectPt[0]} cy={intersectPt[1]} r="8" fill="#FFFFFF" stroke="#E11D48" strokeWidth="4" />
+          )}
+
+          {/* Étiquettes a et b */}
+          <g transform={`translate(${Math.min(Math.max(midA[0] - 28, 28), 452)}, ${Math.min(Math.max(midA[1] - 22, 24), 256)})`}>
+            <circle r="15" fill="#1D4ED8" />
+            <text y="6" textAnchor="middle" fill="#FFFFFF" fontSize="18" fontWeight="900" fontFamily="Fredoka, sans-serif">a</text>
+          </g>
+          <g transform={`translate(${Math.min(Math.max(midB[0] + 28, 28), 452)}, ${Math.min(Math.max(midB[1] + 22, 24), 256)})`}>
+            <circle r="15" fill="#EA580C" />
+            <text y="6" textAnchor="middle" fill="#FFFFFF" fontSize="18" fontWeight="900" fontFamily="Fredoka, sans-serif">b</text>
+          </g>
+
+          {/* Symbole mathématique // ou ⊥ */}
+          {symbolLabel && (
+            <g transform="translate(405, 42)">
+              <rect x="-56" y="-22" width="112" height="44" rx="14" fill="#1E293B" />
+              <text y="8" textAnchor="middle" fill="#FDE68A" fontSize="24" fontWeight="900" fontFamily="Fredoka, sans-serif">
+                {symbolLabel}
+              </text>
+            </g>
+          )}
+        </svg>
+      );
+    }
+
+    // Mini figure plane montrant droites parallèles ou perpendiculaires dans une forme
+    function PlaneFigureLineHighlight({ mode }) {
+      return (
+        <svg viewBox="0 0 280 160" className="w-full max-w-[260px] h-auto mx-auto">
+          {mode === 'parallel' ? (
+            <g>
+              <rect x="45" y="34" width="190" height="92" fill="#E0F2FE" stroke="#64748B" strokeWidth="4" rx="2" />
+              <line x1="45" y1="34" x2="235" y2="34" stroke="#1D4ED8" strokeWidth="9" strokeLinecap="round" />
+              <line x1="45" y1="126" x2="235" y2="126" stroke="#EA580C" strokeWidth="9" strokeLinecap="round" />
+              <text x="140" y="23" textAnchor="middle" fill="#1D4ED8" fontSize="18" fontWeight="900">a</text>
+              <text x="140" y="152" textAnchor="middle" fill="#EA580C" fontSize="18" fontWeight="900">b</text>
+              <text x="140" y="87" textAnchor="middle" fill="#0F766E" fontSize="22" fontWeight="900" fontFamily="Fredoka, sans-serif">a // b</text>
+            </g>
+          ) : (
+            <g>
+              <rect x="65" y="24" width="150" height="112" fill="#ECFDF5" stroke="#64748B" strokeWidth="4" rx="2" />
+              <rect x="65" y="110" width="26" height="26" fill="#059669" fillOpacity="0.3" stroke="#059669" strokeWidth="4" />
+              <line x1="65" y1="24" x2="65" y2="136" stroke="#1D4ED8" strokeWidth="9" strokeLinecap="round" />
+              <line x1="65" y1="136" x2="215" y2="136" stroke="#EA580C" strokeWidth="9" strokeLinecap="round" />
+              <text x="44" y="84" textAnchor="middle" fill="#1D4ED8" fontSize="18" fontWeight="900">a</text>
+              <text x="140" y="156" textAnchor="middle" fill="#EA580C" fontSize="18" fontWeight="900">b</text>
+              <text x="150" y="84" textAnchor="middle" fill="#059669" fontSize="22" fontWeight="900" fontFamily="Fredoka, sans-serif">a ⊥ b</text>
+            </g>
+          )}
+        </svg>
+      );
+    }
+
+    // Calcule le point d'intersection de deux droites si non parallèles
+    function computeIntersection(lineA, lineB) {
+      const [x1, y1] = lineA[0];
+      const [x2, y2] = lineA[1];
+      const [x3, y3] = lineB[0];
+      const [x4, y4] = lineB[1];
+      const denom = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
+      if (Math.abs(denom) < 1e-4) return null;
+      const px = ((x1 * y2 - y1 * x2) * (x3 - x4) - (x1 - x2) * (x3 * y4 - y3 * x4)) / denom;
+      const py = ((x1 * y2 - y1 * x2) * (y3 - y4) - (y1 - y2) * (x3 * y4 - y3 * x4)) / denom;
+      return [px, py];
+    }
+
+    /* =========================================================================
+       6. ONGLET 2 : LES DROITES PARALLÈLES, PERPENDICULAIRES, SÉCANTES
+    ========================================================================= */
+
+    function LinesTheory({ soundOn }) {
+      const [mode, setMode] = useState('parallel'); // 'parallel' | 'perp' | 'secant'
+      const [extended, setExtended] = useState(false);
+      const [showDist, setShowDist] = useState(false);
+      const [showPaper, setShowPaper] = useState(false);
+      const [gridDistance, setGridDistance] = useState(1);
+
+      const switchMode = (newMode) => {
+        SoundManager.click(soundOn);
+        setMode(newMode);
+        setExtended(false);
+        setShowDist(false);
+        setShowPaper(false);
+      };
+
+      return (
+        <div className="space-y-6 animate-pop">
+          {/* Cartes de sélection des 3 relations */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <button
+              onClick={() => switchMode('parallel')}
+              className={`btn-adventure p-5 rounded-3xl border-4 text-center cursor-pointer ${
+                mode === 'parallel' ? 'bg-blue-100 border-blue-600 shadow-lg' : 'bg-white border-slate-200 hover:border-blue-300'
+              }`}
+            >
+              <p className="text-4xl font-display font-bold text-blue-700 mb-1">//</p>
+              <p className="text-2xl font-display font-bold text-slate-900">Parallèles</p>
+              <p className="text-lg font-semibold text-slate-600">Ne se croisent jamais</p>
+            </button>
+
+            <button
+              onClick={() => switchMode('perp')}
+              className={`btn-adventure p-5 rounded-3xl border-4 text-center cursor-pointer ${
+                mode === 'perp' ? 'bg-emerald-100 border-emerald-600 shadow-lg' : 'bg-white border-slate-200 hover:border-emerald-300'
+              }`}
+            >
+              <p className="text-4xl font-display font-bold text-emerald-700 mb-1">⊥</p>
+              <p className="text-2xl font-display font-bold text-slate-900">Perpendiculaires</p>
+              <p className="text-lg font-semibold text-slate-600">Se croisent à angle droit</p>
+            </button>
+
+            <button
+              onClick={() => switchMode('secant')}
+              className={`btn-adventure p-5 rounded-3xl border-4 text-center cursor-pointer ${
+                mode === 'secant' ? 'bg-orange-100 border-orange-500 shadow-lg' : 'bg-white border-slate-200 hover:border-orange-300'
+              }`}
+            >
+              <p className="text-4xl font-display font-bold text-orange-600 mb-1">✕</p>
+              <p className="text-2xl font-display font-bold text-slate-900">Sécantes</p>
+              <p className="text-lg font-semibold text-slate-600">Se croisent en un point</p>
+            </button>
+          </div>
+
+          {/* PARALLÈLES */}
+          {mode === 'parallel' && (
+            <div className="bg-white border-4 border-blue-400 rounded-3xl p-6 md:p-8 shadow-lg space-y-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+                <div className="space-y-4">
+                  <h3 className="text-3xl md:text-4xl font-display font-bold text-blue-800">
+                    Que sont les droites parallèles ?
+                  </h3>
+                  <p className="text-xl md:text-2xl font-semibold text-slate-800 leading-relaxed">
+                    Ce sont des droites qui <strong className="text-blue-700">ne se rencontrent jamais</strong>, même si on les prolonge très loin !
+                  </p>
+                  <div className="bg-blue-50 border-4 border-blue-200 rounded-2xl p-4 flex items-center gap-4">
+                    <span className="text-4xl font-display font-bold text-blue-700 bg-white px-4 py-2 rounded-xl border-2 border-blue-300">a // b</span>
+                    <p className="text-lg md:text-xl font-bold text-blue-950">
+                      Important ! Le symbole <strong>« // »</strong> veut dire « est parallèle à ».
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      onClick={() => { SoundManager.click(soundOn); setExtended((e) => !e); }}
+                      className={`btn-adventure px-5 py-3.5 rounded-2xl text-xl font-display font-bold border-4 cursor-pointer ${
+                        extended ? 'bg-blue-600 text-white border-blue-800' : 'bg-white text-blue-900 border-blue-400'
+                      }`}
+                    >
+                      {extended ? '✓ Droites prolongées' : '↔️ Prolonger les droites'}
+                    </button>
+                    <button
+                      onClick={() => { SoundManager.click(soundOn); setShowDist((d) => !d); }}
+                      className={`btn-adventure px-5 py-3.5 rounded-2xl text-xl font-display font-bold border-4 cursor-pointer ${
+                        showDist ? 'bg-emerald-600 text-white border-emerald-800' : 'bg-white text-emerald-900 border-emerald-400'
+                      }`}
+                    >
+                      {showDist ? '✓ Distance vérifiée' : '📏 Vérifier la distance'}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <LinesDiagramSVG
+                    lineA={[[80, 80], [320, 80]]}
+                    lineB={[[80, 160], [320, 160]]}
+                    showGrid={true}
+                    showExtended={extended}
+                    showDistances={showDist}
+                    distanceLabel="2 carrés"
+                    distancePoints={[[120, 80, 120, 160], [280, 80, 280, 160]]}
+                    symbolLabel="a // b"
+                  />
+                  <p className="text-center text-lg font-bold text-slate-600 mt-2">
+                    Même en prolongeant, la distance reste identique partout !
+                  </p>
+                </div>
+              </div>
+
+              {/* Astuce sur quadrillage + dans une figure plane */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+                <div className="bg-amber-50 border-3 border-amber-300 rounded-2xl p-5 space-y-3">
+                  <h4 className="text-2xl font-display font-bold text-amber-900">
+                    📐 Tracer sur un quadrillage
+                  </h4>
+                  <p className="text-lg font-semibold text-slate-700">
+                    Les carrés t’aident à garder exactement la même distance partout !
+                  </p>
+                  <div className="flex gap-3">
+                    {[1, 4].map((d) => (
+                      <button
+                        key={d}
+                        onClick={() => { SoundManager.click(soundOn); setGridDistance(d); }}
+                        className={`btn-adventure px-4 py-2 rounded-xl font-bold text-lg border-2 cursor-pointer ${
+                          gridDistance === d ? 'bg-amber-500 text-white border-amber-700' : 'bg-white border-amber-400 text-amber-900'
+                        }`}
+                      >
+                        Distance de {d} carré{d > 1 ? 's' : ''}
+                      </button>
+                    ))}
+                  </div>
+                  <LinesDiagramSVG
+                    lineA={[[40, gridDistance === 1 ? 120 : 40], [440, gridDistance === 1 ? 120 : 40]]}
+                    lineB={[[40, gridDistance === 1 ? 160 : 200], [440, gridDistance === 1 ? 160 : 200]]}
+                    showGrid={true}
+                    showDistances={true}
+                    distanceLabel={gridDistance === 1 ? '1 carré' : '4 carrés'}
+                    distancePoints={
+                      gridDistance === 1
+                        ? [[160, 120, 160, 160], [320, 120, 320, 160]]
+                        : [[160, 40, 160, 200], [320, 40, 320, 200]]
+                    }
+                    maxHeightClass="max-h-[190px]"
+                  />
+                </div>
+
+                <div className="bg-sky-50 border-3 border-sky-300 rounded-2xl p-5 flex flex-col justify-between">
+                  <div>
+                    <h4 className="text-2xl font-display font-bold text-sky-900">
+                      🔷 Dans une figure plane
+                    </h4>
+                    <p className="text-lg font-semibold text-slate-700 mt-1">
+                      Les côtés opposés d’un rectangle sont parallèles !
+                    </p>
+                  </div>
+                  <PlaneFigureLineHighlight mode="parallel" />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* PERPENDICULAIRES */}
+          {mode === 'perp' && (
+            <div className="bg-white border-4 border-emerald-400 rounded-3xl p-6 md:p-8 shadow-lg space-y-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+                <div className="space-y-4">
+                  <h3 className="text-3xl md:text-4xl font-display font-bold text-emerald-800">
+                    Que sont les droites perpendiculaires ?
+                  </h3>
+                  <p className="text-xl md:text-2xl font-semibold text-slate-800 leading-relaxed">
+                    Ce sont deux droites qui <strong className="text-emerald-700">se croisent en formant un angle droit</strong>.
+                  </p>
+                  <div className="bg-emerald-50 border-4 border-emerald-200 rounded-2xl p-4 flex items-center gap-4">
+                    <span className="text-4xl font-display font-bold text-emerald-700 bg-white px-4 py-2 rounded-xl border-2 border-emerald-300">a ⊥ b</span>
+                    <p className="text-lg md:text-xl font-bold text-emerald-950">
+                      Important ! Le symbole <strong>« ⊥ »</strong> veut dire « est perpendiculaire à ».
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => { SoundManager.click(soundOn); setShowPaper((p) => !p); }}
+                    className={`btn-adventure px-6 py-3.5 rounded-2xl text-xl font-display font-bold border-4 cursor-pointer ${
+                      showPaper ? 'bg-amber-500 text-white border-amber-700' : 'bg-white text-amber-900 border-amber-400'
+                    }`}
+                  >
+                    {showPaper ? '🙈 Retirer le coin de la feuille' : '📄 Vérifier l’angle droit avec une feuille'}
+                  </button>
+                </div>
+
+                <div>
+                  <LinesDiagramSVG
+                    lineA={[[200, 40], [200, 240]]}
+                    lineB={[[80, 160], [360, 160]]}
+                    showGrid={true}
+                    showRightAngle={true}
+                    showPaper={showPaper}
+                    intersectPt={[200, 160]}
+                    intersectAngleDeg={0}
+                    symbolLabel="a ⊥ b"
+                  />
+                  <p className="text-center text-lg font-bold text-slate-600 mt-2">
+                    Les carrés du quadrillage aident à former un angle droit parfait !
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-emerald-50 border-3 border-emerald-300 rounded-2xl p-5 flex flex-col md:flex-row items-center gap-6">
+                <div className="flex-1">
+                  <h4 className="text-2xl font-display font-bold text-emerald-900">
+                    🔷 Dans une figure plane
+                  </h4>
+                  <p className="text-xl font-semibold text-slate-700 mt-1">
+                    Dans un carré ou un rectangle, deux côtés qui se touchent forment un angle droit : ils sont donc <strong>perpendiculaires</strong> !
+                  </p>
+                </div>
+                <PlaneFigureLineHighlight mode="perp" />
+              </div>
+            </div>
+          )}
+
+          {/* SÉCANTES */}
+          {mode === 'secant' && (
+            <div className="bg-white border-4 border-orange-400 rounded-3xl p-6 md:p-8 shadow-lg">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+                <div className="space-y-4">
+                  <h3 className="text-3xl md:text-4xl font-display font-bold text-orange-700">
+                    Que sont les droites sécantes ?
+                  </h3>
+                  <p className="text-xl md:text-2xl font-semibold text-slate-800 leading-relaxed">
+                    Deux droites sont <strong className="text-orange-600">sécantes</strong> lorsqu’elles <strong className="text-slate-900">se croisent en un point</strong> (même si ce n’est qu’en les prolongeant !).
+                  </p>
+                  <div className="bg-amber-50 border-4 border-amber-300 rounded-2xl p-4">
+                    <p className="text-lg md:text-xl font-bold text-amber-950">
+                      🌟 Astuce d’explorateur : Les droites <strong>perpendiculaires (⊥)</strong> sont une sorte spéciale de droites sécantes : elles se croisent à angle droit !
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => { SoundManager.click(soundOn); setExtended((e) => !e); }}
+                    className={`btn-adventure px-6 py-3.5 rounded-2xl text-xl font-display font-bold border-4 cursor-pointer ${
+                      extended ? 'bg-orange-600 text-white border-orange-800' : 'bg-white text-orange-900 border-orange-400'
+                    }`}
+                  >
+                    {extended ? '✓ Regarde où elles se croisent !' : '↔️ Prolonger pour voir si elles se croisent'}
+                  </button>
+                </div>
+
+                <LinesDiagramSVG
+                  lineA={[[60, 120], [220, 120]]}
+                  lineB={[[60, 220], [220, 175]]}
+                  showExtended={extended}
+                  intersectPt={extended ? computeIntersection([[60, 120], [220, 120]], [[60, 220], [220, 175]]) : null}
+                  symbolLabel={extended ? 'Sécantes !' : null}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Missions de tracé sur quadrillage interactif
+    const TRACER_MISSIONS = [
+      {
+        id: 'par-h-1',
+        title: 'Trace une droite b parallèle (//) à a à une distance de 1 carré.',
+        refA: [[1, 2], [7, 2]],
+        type: 'parallel',
+        exactDist: 1,
+        hint: 'Choisis deux points situés sur la ligne juste au-dessus (y = 1) ou juste en dessous (y = 3) de la droite bleue !',
+      },
+      {
+        id: 'par-h-3',
+        title: 'Trace une droite b parallèle (//) à a à une distance de 3 carrés.',
+        refA: [[1, 1], [7, 1]],
+        type: 'parallel',
+        exactDist: 3,
+        hint: 'Compte 3 carrés en descendant depuis la droite bleue : c’est la ligne y = 4 !',
+      },
+      {
+        id: 'perp-h',
+        title: 'Trace une droite b perpendiculaire (⊥) à a.',
+        refA: [[1, 3], [7, 3]],
+        type: 'perp',
+        hint: 'La droite bleue est couchée (horizontale). Trace une droite bien debout (verticale) qui la coupe à angle droit !',
+      },
+      {
+        id: 'par-v-2',
+        title: 'Trace une droite b parallèle (//) à a à une distance de 2 carrés.',
+        refA: [[3, 1], [3, 5]],
+        type: 'parallel',
+        exactDist: 2,
+        hint: 'Compte 2 carrés à gauche (x = 1) ou à droite (x = 5) de la droite verticale bleue.',
+      },
+      {
+        id: 'perp-v',
+        title: 'Trace une droite b perpendiculaire (⊥) à a.',
+        refA: [[4, 1], [4, 5]],
+        type: 'perp',
+        hint: 'La droite bleue est verticale. Trace une droite horizontale qui la croise en formant un angle droit !',
+      },
+      {
+        id: 'par-diag',
+        title: 'Défi expert ! Trace une droite b parallèle (//) à la droite diagonale a.',
+        refA: [[1, 4], [4, 1]],
+        type: 'parallel',
+        exactDist: null,
+        hint: 'Pour être parallèle à une diagonale qui monte d’un carré par pas, ta droite doit monter exactement au même rythme (ex. (3,4) vers (6,1)) !',
+      },
+    ];
+
+    function GridTracerActivity({ soundOn }) {
+      const [mIndex, setMIndex] = useState(0);
+      const [points, setPoints] = useState([]);
+      const [result, setResult] = useState(null); // null | { ok, title, message }
+
+      const mission = TRACER_MISSIONS[mIndex];
+      const cols = 8;
+      const rows = 6;
+      const cell = 64;
+      const pad = 44;
+
+      const toSvg = ([gx, gy]) => [pad + gx * cell, pad + gy * cell];
+
+      const handlePointTap = (gx, gy) => {
+        SoundManager.click(soundOn);
+        setResult(null);
+        if (points.length === 2) {
+          setPoints([[gx, gy]]);
+        } else if (points.length === 1 && points[0][0] === gx && points[0][1] === gy) {
+          return;
+        } else {
+          setPoints([...points, [gx, gy]]);
+        }
+      };
+
+      const checkTrace = () => {
+        if (points.length < 2) return;
+        const [a1, a2] = mission.refA;
+        const [b1, b2] = points;
+
+        const adx = a2[0] - a1[0];
+        const ady = a2[1] - a1[1];
+        const bdx = b2[0] - b1[0];
+        const bdy = b2[1] - b1[1];
+
+        const cross = adx * bdy - ady * bdx;
+        const dot = adx * bdx + ady * bdy;
+
+        if (mission.type === 'parallel') {
+          if (cross !== 0) {
+            SoundManager.wrong(soundOn);
+            setResult({
+              ok: false,
+              title: 'Oups, elles ne sont pas parallèles !',
+              message: `Si on prolonge tes droites, elles vont se croiser. ${mission.hint}`,
+            });
+            return;
+          }
+          // Vérifie si la droite b est confondue avec a
+          const sameLine = (b1[0] - a1[0]) * ady - (b1[1] - a1[1]) * adx === 0;
+          if (sameLine) {
+            SoundManager.wrong(soundOn);
+            setResult({
+              ok: false,
+              title: 'Ta droite est par-dessus la droite a !',
+              message: mission.hint,
+            });
+            return;
+          }
+          // Distance perpendiculaire exacte
+          const dist = Math.abs((b1[0] - a1[0]) * ady - (b1[1] - a1[1]) * adx) / Math.hypot(adx, ady);
+          if (mission.exactDist !== null && Math.abs(dist - mission.exactDist) > 0.05) {
+            SoundManager.wrong(soundOn);
+            setResult({
+              ok: false,
+              title: 'Elles sont parallèles, mais la distance n’est pas bonne !',
+              message: `La distance actuelle est de ${Math.round(dist * 10) / 10} carré(s), alors qu’on demande ${mission.exactDist}. ${mission.hint}`,
+            });
+            return;
+          }
+          SoundManager.correct(soundOn);
+          setResult({
+            ok: true,
+            title: 'Bravo ! Droite parallèle parfaite (a // b) !',
+            message: 'Tu as très bien utilisé les carrés du quadrillage pour garder la même distance partout !',
+          });
+        } else {
+          if (dot !== 0) {
+            SoundManager.wrong(soundOn);
+            setResult({
+              ok: false,
+              title: 'Ce n’est pas encore un angle droit !',
+              message: mission.hint,
+            });
+            return;
+          }
+          SoundManager.correct(soundOn);
+          setResult({
+            ok: true,
+            title: 'Magnifique ! Droite perpendiculaire (a ⊥ b) !',
+            message: 'Tes deux droites se rencontrent en formant un angle droit parfait sur le quadrillage !',
+          });
+        }
+      };
+
+      const nextMission = () => {
+        SoundManager.click(soundOn);
+        setMIndex((i) => (i + 1) % TRACER_MISSIONS.length);
+        setPoints([]);
+        setResult(null);
+      };
+
+      const clear = () => {
+        SoundManager.click(soundOn);
+        setPoints([]);
+        setResult(null);
+      };
+
+      const ra1 = toSvg(mission.refA[0]);
+      const ra2 = toSvg(mission.refA[1]);
+      const extA = extendSegment(ra1, ra2, 600);
+
+      let extB = null;
+      let rightAngleCorner = null;
+      if (points.length === 2) {
+        const rb1 = toSvg(points[0]);
+        const rb2 = toSvg(points[1]);
+        extB = extendSegment(rb1, rb2, 600);
+        if (result && result.ok && mission.type === 'perp') {
+          rightAngleCorner = computeIntersection(extA, extB);
+        }
+      }
+
+      return (
+        <div className="space-y-5">
+          <div className="bg-amber-50 border-3 border-amber-300 rounded-2xl p-4 md:p-5 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="text-center md:text-left">
+              <span className="text-base font-extrabold uppercase tracking-wide text-amber-700">
+                Mission de tracé {mIndex + 1} / {TRACER_MISSIONS.length}
+              </span>
+              <p className="text-xl md:text-2xl font-display font-bold text-slate-900 mt-1">
+                {mission.title}
+              </p>
+              <p className="text-lg font-semibold text-slate-600 mt-1">
+                Touche <strong>2 points</strong> sur le quadrillage pour tracer ta droite orange <strong>b</strong>.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 justify-center shrink-0">
+              <button
+                onClick={clear}
+                className="btn-adventure px-4 py-2.5 rounded-xl bg-white border-2 border-slate-300 font-bold text-lg cursor-pointer"
+              >
+                🧹 Effacer
+              </button>
+              <button
+                onClick={nextMission}
+                className="btn-adventure px-4 py-2.5 rounded-xl bg-amber-200 border-2 border-amber-400 text-amber-950 font-bold text-lg cursor-pointer"
+              >
+                ⏭️ Autre mission
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white border-4 border-teal-300 rounded-3xl p-2 md:p-4 overflow-hidden">
+            <svg viewBox={`0 0 ${pad * 2 + (cols - 1) * cell} ${pad * 2 + (rows - 1) * cell}`} className="w-full h-auto max-h-[400px] touch-canvas">
+              {/* Grille */}
+              <g stroke="#CBD5E1" strokeWidth="2">
+                {Array.from({ length: cols }, (_, x) => (
+                  <line key={`x${x}`} x1={pad + x * cell} y1={pad} x2={pad + x * cell} y2={pad + (rows - 1) * cell} />
+                ))}
+                {Array.from({ length: rows }, (_, y) => (
+                  <line key={`y${y}`} x1={pad} y1={pad + y * cell} x2={pad + (cols - 1) * cell} y2={pad + y * cell} />
+                ))}
+              </g>
+
+              {/* Droite de référence a */}
+              <line x1={extA[0][0]} y1={extA[0][1]} x2={extA[1][0]} y2={extA[1][1]} stroke="#1D4ED8" strokeWidth="8" strokeLinecap="round" opacity="0.32" />
+              <line x1={ra1[0]} y1={ra1[1]} x2={ra2[0]} y2={ra2[1]} stroke="#1D4ED8" strokeWidth="9" strokeLinecap="round" />
+              <g transform={`translate(${ra1[0] - 20}, ${ra1[1] - 18})`}>
+                <circle r="14" fill="#1D4ED8" />
+                <text y="6" textAnchor="middle" fill="#FFFFFF" fontSize="17" fontWeight="900">a</text>
+              </g>
+
+              {/* Droite orange b tracée par l'élève */}
+              {extB && (
+                <line x1={extB[0][0]} y1={extB[0][1]} x2={extB[1][0]} y2={extB[1][1]} stroke="#EA580C" strokeWidth="7" strokeDasharray="10 8" opacity="0.6" />
+              )}
+              {points.length === 2 && (() => {
+                const p1 = toSvg(points[0]);
+                const p2 = toSvg(points[1]);
+                return (
+                  <g>
+                    <line x1={p1[0]} y1={p1[1]} x2={p2[0]} y2={p2[1]} stroke="#EA580C" strokeWidth="9" strokeLinecap="round" />
+                    <g transform={`translate(${(p1[0] + p2[0]) / 2 + 18}, ${(p1[1] + p2[1]) / 2 - 18})`}>
+                      <circle r="14" fill="#EA580C" />
+                      <text y="6" textAnchor="middle" fill="#FFFFFF" fontSize="17" fontWeight="900">b</text>
+                    </g>
+                  </g>
+                );
+              })()}
+
+              {/* Carré d'angle droit si perpendiculaire réussie */}
+              {rightAngleCorner && (
+                <rect x={rightAngleCorner[0]} y={rightAngleCorner[1] - 24} width="24" height="24" fill="#059669" fillOpacity="0.35" stroke="#059669" strokeWidth="4" />
+              )}
+
+              {/* Zones tactiles géantes à chaque intersection */}
+              {Array.from({ length: rows }, (_, gy) =>
+                Array.from({ length: cols }, (_, gx) => {
+                  const [sx, sy] = toSvg([gx, gy]);
+                  const isPicked = points.some((p) => p[0] === gx && p[1] === gy);
+                  return (
+                    <g
+                      key={`${gx}-${gy}`}
+                      onClick={() => handlePointTap(gx, gy)}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <circle cx={sx} cy={sy} r="22" fill="transparent" />
+                      <circle
+                        cx={sx}
+                        cy={sy}
+                        r={isPicked ? 11 : 6}
+                        fill={isPicked ? '#EA580C' : '#94A3B8'}
+                        stroke={isPicked ? '#FFFFFF' : 'transparent'}
+                        strokeWidth={isPicked ? 4 : 0}
+                      />
+                    </g>
+                  );
+                })
+              )}
+            </svg>
+          </div>
+
+          <div className="flex flex-wrap justify-center gap-4">
+            <button
+              onClick={checkTrace}
+              disabled={points.length < 2}
+              className={`btn-adventure px-8 py-4 rounded-2xl text-2xl font-display font-bold border-4 cursor-pointer ${
+                points.length === 2
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-800 shadow-[0_5px_0_#065F46]'
+                  : 'bg-slate-200 text-slate-400 border-slate-300 cursor-not-allowed'
+              }`}
+            >
+              ✅ Vérifier mon tracé ({points.length}/2 points)
+            </button>
+          </div>
+
+          {result && (
+            <FeedbackBox
+              type={result.ok ? 'success' : 'error'}
+              title={result.title}
+              message={result.message}
+              onNext={result.ok ? nextMission : null}
+              nextLabel="Mission suivante →"
+            />
+          )}
+        </div>
+      );
+    }
+
+    function LinesLab({ soundOn }) {
+      const [tab, setTab] = useState('tracer'); // 'tracer' | 'inspecter'
+      const [caseIdx, setCaseIdx] = useState(0);
+      const [extended, setExtended] = useState(false);
+      const [showPaper, setShowPaper] = useState(false);
+      const [feedback, setFeedback] = useState(null);
+
+      const inspectCases = [
+        {
+          lineA: [[80, 80], [320, 80]],
+          lineB: [[80, 200], [320, 200]],
+          answer: 'parallel',
+          explain: 'La distance reste identique partout et elles ne se rencontrent jamais : a // b !',
+        },
+        {
+          lineA: [[240, 40], [240, 240]],
+          lineB: [[80, 160], [400, 160]],
+          answer: 'perp',
+          explain: 'Elles se croisent en formant un angle droit parfait : a ⊥ b !',
+        },
+      ];
+      const current = inspectCases[caseIdx];
+      const inter = computeIntersection(current.lineA, current.lineB);
+
+      const guess = (choice) => {
+        if (choice === current.answer) {
+          SoundManager.correct(soundOn);
+          setExtended(true);
+          if (choice === 'perp') setShowPaper(true);
+          setFeedback({ ok: true, title: pickRandom(ENCOURAGEMENTS), message: current.explain });
+        } else {
+          SoundManager.wrong(soundOn);
+          setFeedback({
+            ok: false,
+            title: 'Regarde de plus près !',
+            message: 'Essaie de prolonger les droites ou de placer le coin de la feuille pour vérifier !',
+          });
+        }
+      };
+
+      const nextCase = () => {
+        SoundManager.click(soundOn);
+        setCaseIdx((i) => (i + 1) % inspectCases.length);
+        setExtended(false);
+        setShowPaper(false);
+        setFeedback(null);
+      };
+
+      return (
+        <div className="animate-pop bg-white border-4 border-teal-400 rounded-3xl p-6 md:p-8 shadow-lg space-y-6">
+          <div className="flex flex-wrap justify-center gap-3">
+            <button
+              onClick={() => { SoundManager.click(soundOn); setTab('tracer'); }}
+              className={`btn-adventure px-6 py-3 rounded-2xl text-xl font-display font-bold border-4 cursor-pointer ${
+                tab === 'tracer' ? 'bg-teal-600 text-white border-teal-800' : 'bg-white text-slate-700 border-slate-300'
+              }`}
+            >
+              ✏️ Tracer sur quadrillage
+            </button>
+            <button
+              onClick={() => { SoundManager.click(soundOn); setTab('inspecter'); }}
+              className={`btn-adventure px-6 py-3 rounded-2xl text-xl font-display font-bold border-4 cursor-pointer ${
+                tab === 'inspecter' ? 'bg-teal-600 text-white border-teal-800' : 'bg-white text-slate-700 border-slate-300'
+              }`}
+            >
+              🔎 Détective des droites (pièges !)
+            </button>
+          </div>
+
+          {tab === 'tracer' ? (
+            <GridTracerActivity soundOn={soundOn} />
+          ) : (
+            <div className="space-y-5">
+              <div className="bg-parchment border-4 border-amber-200 rounded-3xl p-4">
+                <LinesDiagramSVG
+                  lineA={current.lineA}
+                  lineB={current.lineB}
+                  showGrid={true}
+                  showExtended={extended}
+                  showRightAngle={feedback?.ok && current.answer === 'perp'}
+                  showPaper={showPaper}
+                  intersectPt={extended && inter && inter[0] >= 0 && inter[0] <= 480 && inter[1] >= 0 && inter[1] <= 280 ? inter : null}
+                  maxHeightClass="max-h-[300px]"
+                />
+                <div className="flex flex-wrap justify-center gap-3 mt-4">
+                  <button
+                    onClick={() => { SoundManager.click(soundOn); setExtended((e) => !e); }}
+                    className="btn-adventure px-5 py-2.5 rounded-xl bg-blue-100 border-2 border-blue-400 text-blue-900 font-bold text-lg cursor-pointer"
+                  >
+                    {extended ? 'Cacher les prolongements' : '↔️ Prolonger les droites'}
+                  </button>
+                  <button
+                    onClick={() => { SoundManager.click(soundOn); setShowPaper((p) => !p); }}
+                    className="btn-adventure px-5 py-2.5 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-900 font-bold text-lg cursor-pointer"
+                  >
+                    {showPaper ? 'Retirer la feuille' : '📄 Tester le coin de feuille'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <button onClick={() => guess('parallel')} className="btn-adventure p-4 rounded-2xl border-4 border-blue-400 bg-blue-50 hover:bg-blue-100 text-blue-950 font-display font-bold text-2xl cursor-pointer">
+                  // Parallèles
+                </button>
+                <button onClick={() => guess('perp')} className="btn-adventure p-4 rounded-2xl border-4 border-emerald-400 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 font-display font-bold text-2xl cursor-pointer">
+                  ⊥ Perpendiculaires
+                </button>
+                <button onClick={() => guess('secant')} className="btn-adventure p-4 rounded-2xl border-4 border-orange-400 bg-orange-50 hover:bg-orange-100 text-orange-950 font-display font-bold text-2xl cursor-pointer">
+                  ✕ Sécantes (non ⊥)
+                </button>
+              </div>
+
+              {feedback && (
+                <FeedbackBox
+                  type={feedback.ok ? 'success' : 'error'}
+                  title={feedback.title}
+                  message={feedback.message}
+                  onNext={feedback.ok ? nextCase : null}
+                  nextLabel="Cas suivant →"
+                />
+              )}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Générateur de questions aléatoires pour les droites
+    function generateLinesQuestions() {
+      const pairTemplates = [
+        {
+          prompt: 'Observe ces deux droites a et b. Quelle est leur relation ?',
+          lineA: [[80, 80], [320, 80]],
+          lineB: [[80, 200], [320, 200]],
+          correct: 'parallel',
+          hint: 'Prolonge les droites : elles gardent la même distance de 3 carrés partout !',
+          allowExtend: true,
+        },
+        {
+          prompt: 'Attention au piège ! Que sont les droites a et b ?',
+          lineA: [[80, 80], [240, 80]],
+          lineB: [[80, 200], [240, 140]],
+          correct: 'secant',
+          hint: 'Clique sur « Indice : Prolonger les droites » pour voir qu’elles finissent par se croiser !',
+          allowExtend: true,
+        },
+        {
+          prompt: 'Observe ces deux droites qui se croisent sur le quadrillage :',
+          lineA: [[240, 40], [240, 240]],
+          lineB: [[80, 160], [400, 160]],
+          correct: 'perp',
+          hint: 'Regarde l’angle formé là où elles se coupent : utilise le coin de la feuille !',
+          allowPaper: true,
+        },
+        {
+          prompt: 'Observe ces deux droites en diagonale sur le quadrillage :',
+          lineA: [[80, 200], [280, 40]],
+          lineB: [[160, 240], [360, 80]],
+          correct: 'parallel',
+          hint: 'Même en diagonale, les deux droites montent au même rythme et ne se touchent jamais.',
+          allowExtend: true,
+        },
+        {
+          prompt: 'Que signifie l’écriture mathématique « a // b » ?',
+          kind: 'symbol',
+          symbol: 'a // b',
+          correct: 'parallel',
+          hint: 'Les deux barres inclinées ne se croisent jamais, tout comme des droites parallèles !',
+        },
+        {
+          prompt: 'Que signifie l’écriture mathématique « a ⊥ b » ?',
+          kind: 'symbol',
+          symbol: 'a ⊥ b',
+          correct: 'perp',
+          hint: 'Ce symbole a la forme d’une ligne debout posée à angle droit sur une ligne couchée !',
+        },
+      ];
+      return shuffleArray(pairTemplates);
+    }
+
+    function LinesQuiz({ soundOn, onCompleteMedal }) {
+      const [questions, setQuestions] = useState(() => generateLinesQuestions());
+      const [index, setIndex] = useState(0);
+      const [wrongTried, setWrongTried] = useState([]);
+      const [solved, setSolved] = useState(false);
+      const [firstTryScore, setFirstTryScore] = useState(0);
+      const [showHintTool, setShowHintTool] = useState(false);
+      const [finished, setFinished] = useState(false);
+      const [encouragement, setEncouragement] = useState('');
+
+      const current = questions[index];
+
+      const restart = () => {
+        setQuestions(generateLinesQuestions());
+        setIndex(0);
+        setWrongTried([]);
+        setSolved(false);
+        setFirstTryScore(0);
+        setShowHintTool(false);
+        setFinished(false);
+      };
+
+      const handleAnswer = (choice) => {
+        if (solved) return;
+        if (choice === current.correct) {
+          SoundManager.correct(soundOn);
+          setSolved(true);
+          setEncouragement(pickRandom(ENCOURAGEMENTS));
+          if (wrongTried.length === 0) setFirstTryScore((s) => s + 1);
+        } else {
+          SoundManager.wrong(soundOn);
+          if (!wrongTried.includes(choice)) setWrongTried((w) => [...w, choice]);
+        }
+      };
+
+      const nextQuestion = () => {
+        SoundManager.click(soundOn);
+        if (index + 1 >= questions.length) {
+          setFinished(true);
+          if (firstTryScore / questions.length >= 0.8) {
+            onCompleteMedal();
+            SoundManager.win(soundOn);
+          }
+        } else {
+          setIndex((i) => i + 1);
+          setWrongTried([]);
+          setSolved(false);
+          setShowHintTool(false);
+        }
+      };
+
+      if (finished) {
+        return (
+          <QuizCompleteCard
+            score={firstTryScore}
+            total={questions.length}
+            medalName="Médaille des Ponts"
+            onRestart={restart}
+            soundOn={soundOn}
+          />
+        );
+      }
+
+      const opts = [
+        { id: 'parallel', label: 'Droites parallèles (//)' },
+        { id: 'perp', label: 'Droites perpendiculaires (⊥)' },
+        { id: 'secant', label: 'Droites sécantes (non ⊥)' },
+      ];
+
+      const inter = current.lineA ? computeIntersection(current.lineA, current.lineB) : null;
+
+      return (
+        <div className="animate-pop bg-white border-4 border-amber-300 rounded-3xl p-6 md:p-8 shadow-lg space-y-6 max-w-4xl mx-auto">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xl md:text-2xl font-display font-bold text-slate-700">
+              Question {index + 1} / {questions.length}
+            </span>
+            <div className="flex items-center gap-3">
+              <span className="bg-amber-100 border-2 border-amber-400 text-amber-900 font-extrabold px-4 py-1.5 rounded-full text-lg">
+                ⭐ {firstTryScore} réussie{firstTryScore > 1 ? 's' : ''}
+              </span>
+              <button
+                onClick={() => { SoundManager.click(soundOn); restart(); }}
+                className="btn-adventure bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 px-4 py-2 rounded-xl font-bold text-lg cursor-pointer"
+              >
+                🔄 Recommencer
+              </button>
+            </div>
+          </div>
+          <div className="w-full h-4 bg-slate-200 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-explorer-500 transition-all duration-300"
+              style={{ width: `${((index + (solved ? 1 : 0)) / questions.length) * 100}%` }}
+            />
+          </div>
+
+          <h3 className="text-2xl md:text-3xl font-display font-bold text-slate-900 text-center">
+            {current.prompt}
+          </h3>
+
+          <div className="bg-parchment border-4 border-amber-200 rounded-3xl p-4 flex flex-col items-center">
+            {current.kind === 'symbol' ? (
+              <div className="bg-slate-900 text-amber-300 font-display font-bold text-6xl md:text-7xl px-12 py-10 rounded-3xl shadow-md my-4">
+                {current.symbol}
+              </div>
+            ) : (
+              <>
+                <LinesDiagramSVG
+                  lineA={current.lineA}
+                  lineB={current.lineB}
+                  showGrid={true}
+                  showExtended={showHintTool || solved}
+                  showRightAngle={solved && current.correct === 'perp'}
+                  showPaper={current.allowPaper && (showHintTool || solved)}
+                  intersectPt={
+                    (showHintTool || solved) && inter && inter[0] >= 0 && inter[0] <= 480 && inter[1] >= 0 && inter[1] <= 280
+                      ? inter
+                      : null
+                  }
+                  maxHeightClass="max-h-[280px]"
+                />
+                {!solved && (
+                  <button
+                    onClick={() => { SoundManager.click(soundOn); setShowHintTool((h) => !h); }}
+                    className="btn-adventure mt-3 px-5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 border-2 border-amber-400 text-amber-900 font-bold text-lg cursor-pointer"
+                  >
+                    {current.allowPaper
+                      ? (showHintTool ? '🙈 Retirer la feuille' : '💡 Indice : Coin de la feuille')
+                      : (showHintTool ? '🙈 Cacher le prolongement' : '💡 Indice : Prolonger les droites')}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {opts.map((opt) => {
+              const isWrong = wrongTried.includes(opt.id);
+              const isRight = solved && opt.id === current.correct;
+              return (
+                <button
+                  key={opt.id}
+                  onClick={() => handleAnswer(opt.id)}
+                  disabled={solved}
+                  className={`btn-adventure p-5 rounded-2xl border-4 text-center cursor-pointer min-h-[88px] text-xl md:text-2xl font-display font-bold ${
+                    isRight
+                      ? 'bg-emerald-100 border-emerald-600 text-emerald-950 scale-[1.02]'
+                      : isWrong
+                        ? 'bg-rose-100 border-rose-500 text-rose-900'
+                        : 'bg-white border-slate-300 hover:border-teal-500 hover:bg-teal-50 text-slate-900 shadow-[0_4px_0_#CBD5E1]'
+                  }`}
+                >
+                  {isRight ? '✅ ' : isWrong ? '❌ ' : ''}{opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {solved && (
+            <FeedbackBox
+              type="success"
+              title={encouragement}
+              message={
+                current.correct === 'parallel'
+                  ? 'Les droites parallèles (//) ne se rencontrent jamais !'
+                  : current.correct === 'perp'
+                    ? 'Les droites perpendiculaires (⊥) se croisent à angle droit !'
+                    : 'Les droites sécantes se croisent en un point.'
+              }
+              onNext={nextQuestion}
+              nextLabel={index + 1 === questions.length ? 'Voir mon résultat →' : 'Question suivante →'}
+            />
+          )}
+          {!solved && wrongTried.length > 0 && (
+            <FeedbackBox type="error" title="Presque ! Essaie une autre réponse." message={current.hint} />
+          )}
+        </div>
+      );
+    }
+
+    /* =========================================================================
+       7. DONNÉES & COMPOSANTS SVG — MISSION 3 : LES POLYGONES & FIGURES PLANES
+    ========================================================================= */
+
+    function regularPolygonPoints(n, cx = 150, cy = 120, r = 82, startDeg = -90) {
+      return Array.from({ length: n }, (_, i) => {
+        const a = ((startDeg + (360 / n) * i) * Math.PI) / 180;
+        return [Math.round(cx + r * Math.cos(a)), Math.round(cy + r * Math.sin(a))];
+      });
+    }
+
+    // Répertoire complet conforme au PFEQ (1er, 2e et amorce 3e cycle)
+    const PLANE_FIGURES = [
+      {
+        id: 'cercle',
+        name: 'Cercle',
+        category: 'autre',
+        isPolygon: false,
+        isConvex: true,
+        sides: 0,
+        vertices: 0,
+        angles: 0,
+        fill: '#FDE68A',
+        stroke: '#D97706',
+        summary: 'Figure plane formée d’une ligne courbe et fermée.',
+        facts: ['0 côté', '0 sommet', 'Ce n’est PAS un polygone'],
+      },
+      {
+        id: 'triangle',
+        name: 'Triangle',
+        category: 'triangle',
+        isPolygon: true,
+        isConvex: true,
+        sides: 3,
+        vertices: 3,
+        angles: 3,
+        points: [[150, 36], [240, 194], [60, 194]],
+        rightAngles: [],
+        equalGroups: [[0, 1, 2]],
+        parallelPairs: [],
+        fill: '#CCFBF1',
+        stroke: '#0F766E',
+        summary: 'Polygone ayant exactement 3 côtés, 3 sommets et 3 angles.',
+        facts: ['3 côtés droits', '3 sommets et 3 angles', 'Polygone convexe'],
+      },
+      {
+        id: 'carre',
+        name: 'Carré',
+        category: 'quadrilatere',
+        isPolygon: true,
+        isConvex: true,
+        sides: 4,
+        vertices: 4,
+        angles: 4,
+        points: [[75, 45], [225, 45], [225, 195], [75, 195]],
+        rightAngles: [0, 1, 2, 3],
+        equalGroups: [[0, 1, 2, 3]],
+        parallelPairs: [[0, 2], [1, 3]],
+        fill: '#DBEAFE',
+        stroke: '#1D4ED8',
+        summary: 'Quadrilatère ayant 4 côtés égaux et 4 angles droits.',
+        facts: ['4 côtés de même longueur', '4 angles droits (⊥)', '2 paires de côtés parallèles (//)'],
+      },
+      {
+        id: 'rectangle',
+        name: 'Rectangle',
+        category: 'quadrilatere',
+        isPolygon: true,
+        isConvex: true,
+        sides: 4,
+        vertices: 4,
+        angles: 4,
+        points: [[45, 58], [255, 58], [255, 182], [45, 182]],
+        rightAngles: [0, 1, 2, 3],
+        equalGroups: [[0, 2], [1, 3]],
+        parallelPairs: [[0, 2], [1, 3]],
+        fill: '#DCFCE7',
+        stroke: '#15803D',
+        summary: 'Quadrilatère ayant 4 angles droits et des côtés opposés égaux.',
+        facts: ['Côtés opposés égaux', '4 angles droits (⊥)', '2 paires de côtés parallèles (//)'],
+      },
+      {
+        id: 'losange',
+        name: 'Losange',
+        category: 'quadrilatere',
+        isPolygon: true,
+        isConvex: true,
+        sides: 4,
+        vertices: 4,
+        angles: 4,
+        points: [[150, 44], [260, 120], [150, 196], [40, 120]],
+        rightAngles: [],
+        equalGroups: [[0, 1, 2, 3]],
+        parallelPairs: [[0, 2], [1, 3]],
+        fill: '#FCE7F3',
+        stroke: '#BE185D',
+        summary: 'Quadrilatère ayant 4 côtés de même longueur.',
+        facts: ['4 côtés égaux', '2 paires de côtés parallèles (//)', 'Angles aigus et obtus'],
+      },
+      {
+        id: 'parallelogramme',
+        name: 'Parallélogramme',
+        category: 'quadrilatere',
+        isPolygon: true,
+        isConvex: true,
+        sides: 4,
+        vertices: 4,
+        angles: 4,
+        points: [[92, 60], [256, 60], [208, 180], [44, 180]],
+        rightAngles: [],
+        equalGroups: [[0, 2], [1, 3]],
+        parallelPairs: [[0, 2], [1, 3]],
+        fill: '#EDE9FE',
+        stroke: '#6D28D9',
+        summary: 'Quadrilatère ayant 2 paires de côtés opposés parallèles et égaux.',
+        facts: ['2 paires de côtés //', 'Côtés opposés égaux', '4 sommets et 4 angles'],
+      },
+      {
+        id: 'trapeze',
+        name: 'Trapèze',
+        category: 'quadrilatere',
+        isPolygon: true,
+        isConvex: true,
+        sides: 4,
+        vertices: 4,
+        angles: 4,
+        points: [[95, 58], [205, 58], [255, 182], [45, 182]],
+        rightAngles: [],
+        equalGroups: [],
+        parallelPairs: [[0, 2]],
+        fill: '#FFEDD5',
+        stroke: '#C2410C',
+        summary: 'Quadrilatère ayant au moins 1 paire de côtés opposés parallèles.',
+        facts: ['Au moins 1 paire de côtés //', '4 côtés et 4 sommets', 'Famille des quadrilatères'],
+      },
+      {
+        id: 'pentagone',
+        name: 'Pentagone',
+        category: 'autre',
+        isPolygon: true,
+        isConvex: true,
+        sides: 5,
+        vertices: 5,
+        angles: 5,
+        points: regularPolygonPoints(5, 150, 125, 86, -90),
+        rightAngles: [],
+        equalGroups: [[0, 1, 2, 3, 4]],
+        parallelPairs: [],
+        fill: '#E0E7FF',
+        stroke: '#4338CA',
+        summary: 'Polygone ayant exactement 5 côtés, 5 sommets et 5 angles.',
+        facts: ['5 côtés droits', '5 sommets', 'Polygone convexe'],
+      },
+      {
+        id: 'hexagone',
+        name: 'Hexagone',
+        category: 'autre',
+        isPolygon: true,
+        isConvex: true,
+        sides: 6,
+        vertices: 6,
+        angles: 6,
+        points: regularPolygonPoints(6, 150, 120, 86, 0),
+        rightAngles: [],
+        equalGroups: [[0, 1, 2, 3, 4, 5]],
+        parallelPairs: [[0, 3]],
+        fill: '#CFFAFE',
+        stroke: '#0E7490',
+        summary: 'Polygone ayant 6 côtés (comme les alvéoles d’abeilles !).',
+        facts: ['6 côtés droits', '6 sommets', 'Polygone convexe'],
+      },
+      {
+        id: 'octogone',
+        name: 'Octogone',
+        category: 'autre',
+        isPolygon: true,
+        isConvex: true,
+        sides: 8,
+        vertices: 8,
+        angles: 8,
+        points: regularPolygonPoints(8, 150, 120, 86, -22.5),
+        rightAngles: [],
+        equalGroups: [[0, 1, 2, 3, 4, 5, 6, 7]],
+        parallelPairs: [[0, 4]],
+        fill: '#FEE2E2',
+        stroke: '#B91C1C',
+        summary: 'Polygone ayant 8 côtés (comme un panneau ARRÊT au Québec !).',
+        facts: ['8 côtés droits', '8 sommets', '8 angles obtus'],
+      },
+    ];
+
+    // Figures non convexes et non-polygones pour l'enseignement et le tri interactif
+    const NON_CONVEX_FIGURES = [
+      {
+        id: 'forme-l',
+        name: 'Polygone en L',
+        isPolygon: true,
+        isConvex: false,
+        sides: 6,
+        points: [[65, 36], [135, 36], [135, 126], [235, 126], [235, 198], [65, 198]],
+        concaveIdx: 2,
+        outsideChord: [[135, 36], [235, 126]],
+        fill: '#F3E8FF',
+        stroke: '#7E22CE',
+      },
+      {
+        id: 'chevron',
+        name: 'Flèche (chevron)',
+        isPolygon: true,
+        isConvex: false,
+        sides: 4,
+        points: [[50, 188], [150, 38], [250, 188], [150, 134]],
+        concaveIdx: 3,
+        outsideChord: [[50, 188], [250, 188]],
+        fill: '#FFE4E6',
+        stroke: '#BE123C',
+      },
+      {
+        id: 'couronne',
+        name: 'Polygone creusé',
+        isPolygon: true,
+        isConvex: false,
+        sides: 5,
+        points: [[60, 52], [150, 118], [240, 52], [220, 194], [80, 194]],
+        concaveIdx: 1,
+        outsideChord: [[60, 52], [240, 52]],
+        fill: '#FEF3C7',
+        stroke: '#B45309',
+      },
+    ];
+
+    // Dessine un polygone ou cercle avec overlays interactifs : sommets, côtés égaux, côtés //, angles droits, segment test convexe
+    function PolygonSVG({
+      figure,
+      showVertices = false,
+      showAngles = false,
+      showParallel = false,
+      showEqual = false,
+      showConvexTest = false,
+      maxHeightClass = 'max-h-[260px]',
+    }) {
+      if (!figure) return null;
+
+      // Cas spécial : Cercle (non-polygone)
+      if (figure.id === 'cercle') {
+        return (
+          <svg viewBox="0 0 300 240" className={`w-full h-auto ${maxHeightClass}`}>
+            <circle cx="150" cy="120" r="82" fill={figure.fill} stroke={figure.stroke} strokeWidth="8" />
+            {showVertices && (
+              <text x="150" y="126" textAnchor="middle" fill="#92400E" fontSize="20" fontWeight="900">
+                0 sommet !
+              </text>
+            )}
+          </svg>
+        );
+      }
+
+      // Cas spécial : Figure ouverte (non-polygone pour le tri)
+      if (figure.isOpen) {
+        return (
+          <svg viewBox="0 0 300 240" className={`w-full h-auto ${maxHeightClass}`}>
+            <polyline
+              points={figure.points.map((p) => p.join(',')).join(' ')}
+              fill="none"
+              stroke={figure.stroke}
+              strokeWidth="9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <circle cx={figure.points[0][0]} cy={figure.points[0][1]} r="8" fill="#E11D48" />
+            <circle cx={figure.points[figure.points.length - 1][0]} cy={figure.points[figure.points.length - 1][1]} r="8" fill="#E11D48" />
+          </svg>
+        );
+      }
+
+      const pts = figure.points;
+      const n = pts.length;
+      const polyStr = pts.map((p) => p.join(',')).join(' ');
+      const pairColors = ['#1D4ED8', '#EA580C'];
+
+      return (
+        <svg viewBox="0 0 300 240" className={`w-full h-auto ${maxHeightClass}`}>
+          <polygon
+            points={polyStr}
+            fill={figure.fill}
+            stroke={figure.stroke}
+            strokeWidth="7"
+            strokeLinejoin="round"
+          />
+
+          {/* Côtés parallèles surlignés */}
+          {showParallel && figure.parallelPairs && figure.parallelPairs.map((pair, pIdx) => {
+            const col = pairColors[pIdx % pairColors.length];
+            return pair.map((edgeIdx) => {
+              const a = pts[edgeIdx];
+              const b = pts[(edgeIdx + 1) % n];
+              return (
+                <line
+                  key={`p-${pIdx}-${edgeIdx}`}
+                  x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]}
+                  stroke={col} strokeWidth="10" strokeLinecap="round"
+                />
+              );
+            });
+          })}
+
+          {/* Marques d'égalité de côtés (ticks perpendiculaires) */}
+          {showEqual && figure.equalGroups && figure.equalGroups.map((group, gIdx) => {
+            const tickCount = gIdx + 1;
+            const col = gIdx === 0 ? '#0F766E' : '#BE185D';
+            return group.map((edgeIdx) => {
+              const a = pts[edgeIdx];
+              const b = pts[(edgeIdx + 1) % n];
+              const dx = b[0] - a[0];
+              const dy = b[1] - a[1];
+              const len = Math.hypot(dx, dy) || 1;
+              const ux = dx / len;
+              const uy = dy / len;
+              const nx = -uy;
+              const ny = ux;
+              const mx = (a[0] + b[0]) / 2;
+              const my = (a[1] + b[1]) / 2;
+              return Array.from({ length: tickCount }, (_, t) => {
+                const off = (t - (tickCount - 1) / 2) * 8;
+                const cx = mx + ux * off;
+                const cy = my + uy * off;
+                return (
+                  <line
+                    key={`t-${gIdx}-${edgeIdx}-${t}`}
+                    x1={cx - nx * 10} y1={cy - ny * 10}
+                    x2={cx + nx * 10} y2={cy + ny * 10}
+                    stroke={col} strokeWidth="4.5" strokeLinecap="round"
+                  />
+                );
+              });
+            });
+          })}
+
+          {/* Angles / carrés droits */}
+          {showAngles && pts.map((p, i) => {
+            const isRight = figure.rightAngles && figure.rightAngles.includes(i);
+            const prev = pts[(i - 1 + n) % n];
+            const next = pts[(i + 1) % n];
+            const u1x = (prev[0] - p[0]) / (Math.hypot(prev[0] - p[0], prev[1] - p[1]) || 1);
+            const u1y = (prev[1] - p[1]) / (Math.hypot(prev[0] - p[0], prev[1] - p[1]) || 1);
+            const u2x = (next[0] - p[0]) / (Math.hypot(next[0] - p[0], next[1] - p[1]) || 1);
+            const u2y = (next[1] - p[1]) / (Math.hypot(next[0] - p[0], next[1] - p[1]) || 1);
+            if (isRight) {
+              const s = 18;
+              return (
+                <path
+                  key={`a-${i}`}
+                  d={`M ${p[0] + u1x * s} ${p[1] + u1y * s} L ${p[0] + u1x * s + u2x * s} ${p[1] + u1y * s + u2y * s} L ${p[0] + u2x * s} ${p[1] + u2y * s}`}
+                  fill="#059669" fillOpacity="0.28" stroke="#059669" strokeWidth="3.5"
+                />
+              );
+            }
+            const r = 18;
+            const cross = u1x * u2y - u1y * u2x;
+            const sweep = cross > 0 ? 1 : 0;
+            return (
+              <path
+                key={`a-${i}`}
+                d={`M ${p[0]} ${p[1]} L ${p[0] + u1x * r} ${p[1] + u1y * r} A ${r} ${r} 0 0 ${sweep} ${p[0] + u2x * r} ${p[1] + u2y * r} Z`}
+                fill="#F59E0B" fillOpacity="0.35" stroke="#D97706" strokeWidth="2.5"
+              />
+            );
+          })}
+
+          {/* Sommets numérotés */}
+          {showVertices && pts.map((p, i) => (
+            <g key={`v-${i}`} transform={`translate(${p[0]}, ${p[1]})`}>
+              <circle r="13" fill="#E11D48" stroke="#FFFFFF" strokeWidth="3" />
+              <text y="5" textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="900">
+                {i + 1}
+              </text>
+            </g>
+          ))}
+
+          {/* Test de convexité : corde extérieure rouge pour figure non convexe */}
+          {showConvexTest && !figure.isConvex && figure.outsideChord && (
+            <g>
+              <line
+                x1={figure.outsideChord[0][0]}
+                y1={figure.outsideChord[0][1]}
+                x2={figure.outsideChord[1][0]}
+                y2={figure.outsideChord[1][1]}
+                stroke="#DC2626"
+                strokeWidth="6"
+                strokeDasharray="10 6"
+              />
+              <circle cx={figure.outsideChord[0][0]} cy={figure.outsideChord[0][1]} r="7" fill="#DC2626" />
+              <circle cx={figure.outsideChord[1][0]} cy={figure.outsideChord[1][1]} r="7" fill="#DC2626" />
+              {figure.concaveIdx !== undefined && (
+                <circle
+                  cx={pts[figure.concaveIdx][0]}
+                  cy={pts[figure.concaveIdx][1]}
+                  r="14"
+                  fill="none"
+                  stroke="#DC2626"
+                  strokeWidth="4"
+                  className="animate-pulse-soft"
+                />
+              )}
+            </g>
+          )}
+          {showConvexTest && figure.isConvex && n >= 3 && (
+            <line
+              x1={pts[0][0]} y1={pts[0][1]} x2={pts[Math.floor(n / 2)][0]} y2={pts[Math.floor(n / 2)][1]}
+              stroke="#059669" strokeWidth="5" strokeDasharray="8 6"
+            />
+          )}
+        </svg>
+      );
+    }
+
+    /* =========================================================================
+       8. ONGLET 3 : LES POLYGONES (THÉORIE, LABO DE TRI, DÉFI)
+    ========================================================================= */
+
+    function PolygonsTheory({ soundOn }) {
+      const [filter, setFilter] = useState('toutes'); // 'toutes' | 'triangle' | 'quadrilatere' | 'autre'
+      const [selectedId, setSelectedId] = useState('carre');
+      const [showV, setShowV] = useState(true);
+      const [showA, setShowA] = useState(false);
+      const [showP, setShowP] = useState(false);
+      const [showE, setShowE] = useState(false);
+      const [showConvexChord, setShowConvexChord] = useState(true);
+
+      const visibleFigures = PLANE_FIGURES.filter((f) => filter === 'toutes' || f.category === filter);
+      const selected = PLANE_FIGURES.find((f) => f.id === selectedId) || PLANE_FIGURES[2];
+
+      return (
+        <div className="space-y-6 animate-pop">
+          {/* Explication : Polygone vs Cercle + Anatomie */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="bg-white border-4 border-teal-300 rounded-3xl p-6 shadow-md space-y-3">
+              <h3 className="text-2xl md:text-3xl font-display font-bold text-teal-800">
+                Qu’est-ce qu’un polygone ?
+              </h3>
+              <p className="text-xl font-semibold text-slate-700 leading-relaxed">
+                Un <strong className="text-teal-700">polygone</strong> est une figure plane fermée formée de lignes droites. Il possède <strong className="text-slate-900">au moins 3 côtés</strong> (ex. : triangles, quadrilatères, pentagones...).
+              </p>
+              <div className="bg-amber-50 border-3 border-amber-300 rounded-2xl p-4 flex items-center gap-4">
+                <svg viewBox="0 0 60 60" className="w-16 h-16 shrink-0">
+                  <circle cx="30" cy="30" r="24" fill="#FDE68A" stroke="#D97706" strokeWidth="5" />
+                </svg>
+                <p className="text-lg md:text-xl font-bold text-amber-950">
+                  Attention ! Le <strong>cercle</strong> est formé d’une ligne courbe fermée : il a <strong>0 côté</strong>, donc ce n’est PAS un polygone !
+                </p>
+              </div>
+            </div>
+
+            {/* Convexe vs Non convexe */}
+            <div className="bg-white border-4 border-purple-300 rounded-3xl p-6 shadow-md space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-2xl md:text-3xl font-display font-bold text-purple-800">
+                  Convexe ou non convexe ?
+                </h3>
+                <button
+                  onClick={() => { SoundManager.click(soundOn); setShowConvexChord((c) => !c); }}
+                  className="btn-adventure px-4 py-2 rounded-xl bg-purple-100 border-2 border-purple-400 text-purple-900 font-bold text-base cursor-pointer"
+                >
+                  {showConvexChord ? '🙈 Cacher le test' : '🧪 Tester le trait'}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-center">
+                <div className="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-3">
+                  <PolygonSVG figure={PLANE_FIGURES.find((f) => f.id === 'pentagone')} showConvexTest={showConvexChord} maxHeightClass="max-h-[120px]" />
+                  <p className="text-xl font-display font-bold text-emerald-800">Convexe</p>
+                  <p className="text-base font-semibold text-slate-700">Rien ne rentre dedans !</p>
+                </div>
+                <div className="bg-rose-50 border-2 border-rose-300 rounded-2xl p-3">
+                  <PolygonSVG figure={NON_CONVEX_FIGURES[1]} showConvexTest={showConvexChord} maxHeightClass="max-h-[120px]" />
+                  <p className="text-xl font-display font-bold text-rose-800">Non convexe</p>
+                  <p className="text-base font-semibold text-slate-700">Un coin rentre à l’intérieur !</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Galerie interactive des figures planes et quadrilatères */}
+          <div className="bg-white border-4 border-amber-300 rounded-3xl p-6 md:p-8 shadow-lg space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <h3 className="text-2xl md:text-3xl font-display font-bold text-slate-900">
+                🗺️ Galerie des figures planes
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { id: 'toutes', label: 'Toutes' },
+                  { id: 'triangle', label: 'Triangles (3)' },
+                  { id: 'quadrilatere', label: 'Quadrilatères (4)' },
+                  { id: 'autre', label: 'Autres & Cercle' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => { SoundManager.click(soundOn); setFilter(tab.id); }}
+                    className={`btn-adventure px-4 py-2.5 rounded-xl font-bold text-lg border-3 cursor-pointer ${
+                      filter === tab.id ? 'bg-amber-500 text-white border-amber-700' : 'bg-amber-50 text-amber-900 border-amber-300'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Grille des boutons de figures */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+              {visibleFigures.map((fig) => {
+                const active = fig.id === selected.id;
+                return (
+                  <button
+                    key={fig.id}
+                    onClick={() => { SoundManager.click(soundOn); setSelectedId(fig.id); }}
+                    className={`btn-adventure p-3 rounded-2xl border-4 text-center cursor-pointer ${
+                      active ? 'bg-teal-50 border-teal-600 shadow-md scale-[1.03]' : 'bg-parchment border-slate-200 hover:border-amber-400'
+                    }`}
+                  >
+                    <PolygonSVG figure={fig} maxHeightClass="max-h-[82px]" />
+                    <p className="text-lg md:text-xl font-display font-bold text-slate-900 mt-1 leading-tight">
+                      {fig.name}
+                    </p>
+                    <p className="text-sm font-extrabold text-slate-500">
+                      {fig.sides === 0 ? '0 côté' : `${fig.sides} côtés`}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Fiche d'inspection géante de la figure choisie */}
+            <div className="bg-parchment border-4 border-teal-300 rounded-3xl p-5 md:p-7 grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+              <div className="bg-white rounded-3xl border-3 border-slate-200 p-4">
+                <PolygonSVG
+                  figure={selected}
+                  showVertices={showV}
+                  showAngles={showA}
+                  showParallel={showP}
+                  showEqual={showE}
+                  maxHeightClass="max-h-[290px]"
+                />
+                <div className="flex flex-wrap justify-center gap-2 mt-3">
+                  <button
+                    onClick={() => { SoundManager.click(soundOn); setShowV((v) => !v); }}
+                    className={`px-3.5 py-2 rounded-xl font-bold text-base border-2 cursor-pointer ${showV ? 'bg-rose-600 text-white border-rose-800' : 'bg-white border-rose-300 text-rose-800'}`}
+                  >
+                    🔴 Sommets
+                  </button>
+                  {selected.isPolygon && (
+                    <>
+                      <button
+                        onClick={() => { SoundManager.click(soundOn); setShowA((a) => !a); }}
+                        className={`px-3.5 py-2 rounded-xl font-bold text-base border-2 cursor-pointer ${showA ? 'bg-emerald-600 text-white border-emerald-800' : 'bg-white border-emerald-300 text-emerald-800'}`}
+                      >
+                        📐 Angles
+                      </button>
+                      <button
+                        onClick={() => { SoundManager.click(soundOn); setShowP((p) => !p); }}
+                        className={`px-3.5 py-2 rounded-xl font-bold text-base border-2 cursor-pointer ${showP ? 'bg-blue-600 text-white border-blue-800' : 'bg-white border-blue-300 text-blue-800'}`}
+                      >
+                        // Parallèles
+                      </button>
+                      <button
+                        onClick={() => { SoundManager.click(soundOn); setShowE((e) => !e); }}
+                        className={`px-3.5 py-2 rounded-xl font-bold text-base border-2 cursor-pointer ${showE ? 'bg-teal-600 text-white border-teal-800' : 'bg-white border-teal-300 text-teal-800'}`}
+                      >
+                        📏 Côtés égaux
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <h4 className="text-3xl md:text-4xl font-display font-bold text-slate-900">
+                    {selected.name}
+                  </h4>
+                  <span className={`px-3 py-1 rounded-full font-extrabold text-base border-2 ${
+                    selected.isPolygon ? 'bg-teal-100 text-teal-800 border-teal-400' : 'bg-amber-100 text-amber-800 border-amber-400'
+                  }`}>
+                    {selected.isPolygon ? 'Polygone' : 'Non-polygone'}
+                  </span>
+                </div>
+                <p className="text-xl md:text-2xl font-semibold text-slate-700 leading-snug">
+                  {selected.summary}
+                </p>
+
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="bg-white rounded-2xl border-2 border-slate-200 p-3">
+                    <p className="text-3xl font-display font-bold text-teal-700">{selected.sides}</p>
+                    <p className="text-base font-bold text-slate-600">Côté{selected.sides > 1 ? 's' : ''}</p>
+                  </div>
+                  <div className="bg-white rounded-2xl border-2 border-slate-200 p-3">
+                    <p className="text-3xl font-display font-bold text-rose-600">{selected.vertices}</p>
+                    <p className="text-base font-bold text-slate-600">Sommet{selected.vertices > 1 ? 's' : ''}</p>
+                  </div>
+                  <div className="bg-white rounded-2xl border-2 border-slate-200 p-3">
+                    <p className="text-3xl font-display font-bold text-amber-600">{selected.angles}</p>
+                    <p className="text-base font-bold text-slate-600">Angle{selected.angles > 1 ? 's' : ''}</p>
+                  </div>
+                </div>
+
+                <ul className="space-y-2">
+                  {selected.facts.map((fact, idx) => (
+                    <li key={idx} className="flex items-center gap-3 text-xl font-bold text-slate-800">
+                      <span className="text-emerald-600 text-2xl">✔</span>
+                      <span>{fact}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Laboratoire interactif : Tri rapide (Convexe/Non convexe OU Polygone/Non-polygone)
+    function PolygonsLab({ soundOn }) {
+      const [mode, setMode] = useState('convexe'); // 'convexe' | 'polygone'
+      const [deck, setDeck] = useState([]);
+      const [pos, setPos] = useState(0);
+      const [streak, setStreak] = useState(0);
+      const [showHint, setShowHint] = useState(false);
+      const [feedback, setFeedback] = useState(null);
+
+      const buildDeck = useCallback((m) => {
+        if (m === 'convexe') {
+          const convexSet = PLANE_FIGURES.filter((f) => ['triangle', 'carre', 'rectangle', 'losange', 'pentagone', 'hexagone'].includes(f.id));
+          return shuffleArray([...NON_CONVEX_FIGURES, ...shuffleArray(convexSet).slice(0, 3)]);
+        } else {
+          const openShape = {
+            id: 'ouverte',
+            name: 'Ligne brisée ouverte',
+            isPolygon: false,
+            isOpen: true,
+            points: [[65, 180], [95, 65], [220, 65], [235, 175]],
+            stroke: '#DC2626',
+          };
+          const polySet = shuffleArray(PLANE_FIGURES.filter((f) => f.isPolygon)).slice(0, 4);
+          return shuffleArray([PLANE_FIGURES[0], openShape, ...polySet]);
+        }
+      }, []);
+
+      useEffect(() => {
+        setDeck(buildDeck(mode));
+        setPos(0);
+        setShowHint(false);
+        setFeedback(null);
+      }, [mode, buildDeck]);
+
+      const current = deck[pos];
+
+      const answer = (val) => {
+        if (!current || feedback?.ok) return;
+        const isCorrect = mode === 'convexe' ? current.isConvex === val : current.isPolygon === val;
+        if (isCorrect) {
+          SoundManager.correct(soundOn);
+          setStreak((s) => s + 1);
+          setShowHint(true);
+          setFeedback({
+            ok: true,
+            title: pickRandom(ENCOURAGEMENTS),
+            message:
+              mode === 'convexe'
+                ? current.isConvex
+                  ? `Le ${current.name.toLowerCase()} est convexe : aucun coin ne rentre à l’intérieur !`
+                  : `Bien vu ! Cette figure est non convexe : le trait rouge passe en dehors.`
+                : current.isPolygon
+                  ? `Exact ! C’est un polygone (${current.sides} côtés droits, fermé).`
+                  : current.id === 'cercle'
+                    ? 'Exact ! Le cercle est courbe et a 0 côté : ce n’est pas un polygone.'
+                    : 'Exact ! Une figure ouverte n’est pas un polygone.',
+          });
+        } else {
+          SoundManager.wrong(soundOn);
+          setStreak(0);
+          setFeedback({
+            ok: false,
+            title: 'Essaie encore !',
+            message:
+              mode === 'convexe'
+                ? 'Active l’indice pour voir si un trait reliant deux sommets sort de la figure !'
+                : 'Un polygone doit être FERMÉ et avoir uniquement des côtés DROITS.',
+          });
+        }
+      };
+
+      const nextCard = () => {
+        SoundManager.click(soundOn);
+        if (pos + 1 >= deck.length) {
+          setDeck(buildDeck(mode));
+          setPos(0);
+        } else {
+          setPos((p) => p + 1);
+        }
+        setShowHint(false);
+        setFeedback(null);
+      };
+
+      if (!current) return null;
+
+      return (
+        <div className="animate-pop bg-white border-4 border-teal-400 rounded-3xl p-6 md:p-8 shadow-lg space-y-6 max-w-4xl mx-auto">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => { SoundManager.click(soundOn); setMode('convexe'); }}
+                className={`btn-adventure px-5 py-3 rounded-2xl font-display font-bold text-lg md:text-xl border-3 cursor-pointer ${
+                  mode === 'convexe' ? 'bg-purple-600 text-white border-purple-800' : 'bg-white text-slate-700 border-slate-300'
+                }`}
+              >
+                Convexe / Non convexe
+              </button>
+              <button
+                onClick={() => { SoundManager.click(soundOn); setMode('polygone'); }}
+                className={`btn-adventure px-5 py-3 rounded-2xl font-display font-bold text-lg md:text-xl border-3 cursor-pointer ${
+                  mode === 'polygone' ? 'bg-teal-600 text-white border-teal-800' : 'bg-white text-slate-700 border-slate-300'
+                }`}
+              >
+                Polygone / Non-polygone
+              </button>
+            </div>
+            <span className="bg-amber-100 border-2 border-amber-400 text-amber-900 font-extrabold px-4 py-2 rounded-full text-lg">
+              🔥 Série : {streak}
+            </span>
+          </div>
+
+          <div className="bg-parchment border-4 border-amber-200 rounded-3xl p-6 flex flex-col items-center">
+            <p className="text-2xl md:text-3xl font-display font-bold text-slate-900 mb-3 text-center">
+              {mode === 'convexe' ? 'Ce polygone est-il convexe ou non convexe ?' : 'Cette figure est-elle un polygone ?'}
+            </p>
+            <PolygonSVG
+              figure={current}
+              showConvexTest={mode === 'convexe' && showHint}
+              maxHeightClass="max-h-[260px]"
+            />
+            {mode === 'convexe' && !feedback?.ok && (
+              <button
+                onClick={() => { SoundManager.click(soundOn); setShowHint((h) => !h); }}
+                className="btn-adventure mt-3 px-5 py-2.5 rounded-xl bg-purple-100 border-2 border-purple-400 text-purple-900 font-bold text-lg cursor-pointer"
+              >
+                {showHint ? '🙈 Cacher le trait test' : '💡 Indice : Tester le trait rouge'}
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {mode === 'convexe' ? (
+              <>
+                <button
+                  onClick={() => answer(true)}
+                  className="btn-adventure py-5 px-6 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border-4 border-emerald-500 text-emerald-950 font-display font-bold text-2xl cursor-pointer"
+                >
+                  ✅ Polygone convexe
+                </button>
+                <button
+                  onClick={() => answer(false)}
+                  className="btn-adventure py-5 px-6 rounded-2xl bg-rose-50 hover:bg-rose-100 border-4 border-rose-500 text-rose-950 font-display font-bold text-2xl cursor-pointer"
+                >
+                  ↘️ Polygone non convexe
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => answer(true)}
+                  className="btn-adventure py-5 px-6 rounded-2xl bg-teal-50 hover:bg-teal-100 border-4 border-teal-500 text-teal-950 font-display font-bold text-2xl cursor-pointer"
+                >
+                  ✅ Oui, c’est un polygone
+                </button>
+                <button
+                  onClick={() => answer(false)}
+                  className="btn-adventure py-5 px-6 rounded-2xl bg-amber-50 hover:bg-amber-100 border-4 border-amber-500 text-amber-950 font-display font-bold text-2xl cursor-pointer"
+                >
+                  🚫 Non, pas un polygone
+                </button>
+              </>
+            )}
+          </div>
+
+          {feedback && (
+            <FeedbackBox
+              type={feedback.ok ? 'success' : 'error'}
+              title={feedback.title}
+              message={feedback.message}
+              onNext={feedback.ok ? nextCard : null}
+              nextLabel="Figure suivante →"
+            />
+          )}
+        </div>
+      );
+    }
+
+    // Générateur de questions aléatoires sur les polygones & quadrilatères
+    function generatePolygonQuestions() {
+      const quadPool = ['carre', 'rectangle', 'losange', 'parallelogramme', 'trapeze'];
+      const pickedQuads = shuffleArray(quadPool).slice(0, 3);
+
+      const questions = [
+        // 3 questions d'identification de quadrilatères
+        ...pickedQuads.map((qid) => {
+          const fig = PLANE_FIGURES.find((f) => f.id === qid);
+          const distractors = shuffleArray(quadPool.filter((id) => id !== qid)).slice(0, 2);
+          const choices = shuffleArray([qid, ...distractors]).map((id) => ({
+            id,
+            label: PLANE_FIGURES.find((f) => f.id === id).name,
+          }));
+          return {
+            prompt: 'Quel est le nom de ce quadrilatère ?',
+            figure: fig,
+            showAnglesHint: true,
+            showEqualHint: true,
+            showParallelHint: qid === 'trapeze' || qid === 'parallelogramme',
+            correct: qid,
+            choices,
+            hint: `Indice : ${fig.facts.join(' • ')}`,
+            explain: `${fig.name} : ${fig.summary}`,
+          };
+        }),
+        // 1 question sur le cercle
+        {
+          prompt: 'Laquelle de ces figures n’est PAS un polygone ?',
+          figure: PLANE_FIGURES.find((f) => f.id === 'cercle'),
+          correct: 'cercle',
+          choices: shuffleArray([
+            { id: 'cercle', label: 'Le cercle (0 côté)' },
+            { id: 'triangle', label: 'Le triangle (3 côtés)' },
+            { id: 'pentagone', label: 'Le pentagone (5 côtés)' },
+          ]),
+          hint: 'Un polygone doit avoir au moins 3 côtés droits.',
+          explain: 'Le cercle est formé d’une ligne courbe fermée et a 0 côté.',
+        },
+        // 1 question convexe / non convexe
+        {
+          prompt: 'Comment classe-t-on cette figure ?',
+          figure: pickRandom(NON_CONVEX_FIGURES),
+          showConvexHint: true,
+          correct: 'non-convexe',
+          choices: [
+            { id: 'convexe', label: 'Polygone convexe' },
+            { id: 'non-convexe', label: 'Polygone non convexe' },
+            { id: 'cercle', label: 'Cercle' },
+          ],
+          hint: 'Observe si un des sommets rentre vers l’intérieur de la figure !',
+          explain: 'Elle a au moins un coin qui rentre à l’intérieur : c’est un polygone non convexe.',
+        },
+        // 1 question nombre de côtés (pentagone / hexagone / octogone)
+        (() => {
+          const bigPoly = pickRandom(PLANE_FIGURES.filter((f) => ['pentagone', 'hexagone', 'octogone'].includes(f.id)));
+          return {
+            prompt: `Combien de côtés possède ce ${bigPoly.name.toLowerCase()} ?`,
+            figure: bigPoly,
+            showVerticesHint: true,
+            correct: String(bigPoly.sides),
+            choices: shuffleArray([
+              { id: '5', label: '5 côtés' },
+              { id: '6', label: '6 côtés' },
+              { id: '8', label: '8 côtés' },
+            ]),
+            hint: 'Clique sur l’indice pour compter les sommets numérotés !',
+            explain: `Un ${bigPoly.name.toLowerCase()} possède ${bigPoly.sides} côtés, ${bigPoly.vertices} sommets et ${bigPoly.angles} angles.`,
+          };
+        })(),
+      ];
+
+      return shuffleArray(questions);
+    }
+
+    function PolygonsQuiz({ soundOn, onCompleteMedal }) {
+      const [questions, setQuestions] = useState(() => generatePolygonQuestions());
+      const [index, setIndex] = useState(0);
+      const [wrongTried, setWrongTried] = useState([]);
+      const [solved, setSolved] = useState(false);
+      const [firstTryScore, setFirstTryScore] = useState(0);
+      const [showHint, setShowHint] = useState(false);
+      const [finished, setFinished] = useState(false);
+      const [encouragement, setEncouragement] = useState('');
+
+      const current = questions[index];
+
+      const restart = () => {
+        setQuestions(generatePolygonQuestions());
+        setIndex(0);
+        setWrongTried([]);
+        setSolved(false);
+        setFirstTryScore(0);
+        setShowHint(false);
+        setFinished(false);
+      };
+
+      const handleAnswer = (choice) => {
+        if (solved) return;
+        if (choice === current.correct) {
+          SoundManager.correct(soundOn);
+          setSolved(true);
+          setEncouragement(pickRandom(ENCOURAGEMENTS));
+          if (wrongTried.length === 0) setFirstTryScore((s) => s + 1);
+        } else {
+          SoundManager.wrong(soundOn);
+          if (!wrongTried.includes(choice)) setWrongTried((w) => [...w, choice]);
+        }
+      };
+
+      const nextQuestion = () => {
+        SoundManager.click(soundOn);
+        if (index + 1 >= questions.length) {
+          setFinished(true);
+          if (firstTryScore / questions.length >= 0.8) {
+            onCompleteMedal();
+            SoundManager.win(soundOn);
+          }
+        } else {
+          setIndex((i) => i + 1);
+          setWrongTried([]);
+          setSolved(false);
+          setShowHint(false);
+        }
+      };
+
+      if (finished) {
+        return (
+          <QuizCompleteCard
+            score={firstTryScore}
+            total={questions.length}
+            medalName="Médaille du Sanctuaire"
+            onRestart={restart}
+            soundOn={soundOn}
+          />
+        );
+      }
+
+      return (
+        <div className="animate-pop bg-white border-4 border-amber-300 rounded-3xl p-6 md:p-8 shadow-lg space-y-6 max-w-4xl mx-auto">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xl md:text-2xl font-display font-bold text-slate-700">
+              Question {index + 1} / {questions.length}
+            </span>
+            <div className="flex items-center gap-3">
+              <span className="bg-amber-100 border-2 border-amber-400 text-amber-900 font-extrabold px-4 py-1.5 rounded-full text-lg">
+                ⭐ {firstTryScore} réussie{firstTryScore > 1 ? 's' : ''}
+              </span>
+              <button
+                onClick={() => { SoundManager.click(soundOn); restart(); }}
+                className="btn-adventure bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 px-4 py-2 rounded-xl font-bold text-lg cursor-pointer"
+              >
+                🔄 Recommencer
+              </button>
+            </div>
+          </div>
+          <div className="w-full h-4 bg-slate-200 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-explorer-500 transition-all duration-300"
+              style={{ width: `${((index + (solved ? 1 : 0)) / questions.length) * 100}%` }}
+            />
+          </div>
+
+          <h3 className="text-2xl md:text-3xl font-display font-bold text-slate-900 text-center">
+            {current.prompt}
+          </h3>
+
+          <div className="bg-parchment border-4 border-amber-200 rounded-3xl p-4 flex flex-col items-center">
+            <PolygonSVG
+              figure={current.figure}
+              showVertices={(showHint || solved) && Boolean(current.showVerticesHint)}
+              showAngles={(showHint || solved) && Boolean(current.showAnglesHint)}
+              showEqual={(showHint || solved) && Boolean(current.showEqualHint)}
+              showParallel={(showHint || solved) && Boolean(current.showParallelHint)}
+              showConvexTest={(showHint || solved) && Boolean(current.showConvexHint)}
+              maxHeightClass="max-h-[260px]"
+            />
+            {!solved && (current.showVerticesHint || current.showAnglesHint || current.showParallelHint || current.showConvexHint) && (
+              <button
+                onClick={() => { SoundManager.click(soundOn); setShowHint((h) => !h); }}
+                className="btn-adventure mt-3 px-5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 border-2 border-amber-400 text-amber-900 font-bold text-lg cursor-pointer"
+              >
+                {showHint ? '🙈 Cacher l’indice visuel' : '💡 Afficher les indices sur la figure'}
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {current.choices.map((opt) => {
+              const isWrong = wrongTried.includes(opt.id);
+              const isRight = solved && opt.id === current.correct;
+              return (
+                <button
+                  key={opt.id}
+                  onClick={() => handleAnswer(opt.id)}
+                  disabled={solved}
+                  className={`btn-adventure p-5 rounded-2xl border-4 text-center cursor-pointer min-h-[84px] text-xl md:text-2xl font-display font-bold ${
+                    isRight
+                      ? 'bg-emerald-100 border-emerald-600 text-emerald-950 scale-[1.02]'
+                      : isWrong
+                        ? 'bg-rose-100 border-rose-500 text-rose-900'
+                        : 'bg-white border-slate-300 hover:border-teal-500 hover:bg-teal-50 text-slate-900 shadow-[0_4px_0_#CBD5E1]'
+                  }`}
+                >
+                  {isRight ? '✅ ' : isWrong ? '❌ ' : ''}{opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {solved && (
+            <FeedbackBox
+              type="success"
+              title={encouragement}
+              message={current.explain}
+              onNext={nextQuestion}
+              nextLabel={index + 1 === questions.length ? 'Voir mon résultat →' : 'Question suivante →'}
+            />
+          )}
+          {!solved && wrongTried.length > 0 && (
+            <FeedbackBox type="error" title="Pas tout à fait, essaie encore !" message={current.hint} />
+          )}
+        </div>
+      );
+    }
+
+    /* =========================================================================
+       9. APPLICATION PRINCIPALE & ERROR BOUNDARY
+    ========================================================================= */
+
+    class ErrorBoundary extends React.Component {
+      constructor(props) {
+        super(props);
+        this.state = { hasError: false };
+      }
+      static getDerivedStateFromError() {
+        return { hasError: true };
+      }
+      render() {
+        if (this.state.hasError) {
+          return (
+            <div className="p-8 text-center">
+              <h2 className="text-3xl font-bold text-rose-700 mb-3">Oups, une petite erreur est survenue.</h2>
+              <button
+                onClick={() => window.location.reload()}
+                className="px-6 py-3 rounded-xl bg-teal-600 text-white font-bold text-xl"
+              >
+                Recharger la leçon
+              </button>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    function App() {
+      const [activeTab, setActiveTab] = useState('angles'); // 'angles' | 'droites' | 'polygones'
+      const [subTabs, setSubTabs] = useState({
+        angles: 'theorie',
+        droites: 'theorie',
+        polygones: 'theorie',
+      });
+      const [soundOn, setSoundOn] = useState(true);
+      const [confetti, setConfetti] = useState(false);
+
+      // Médailles gagnées (sauvegardées sans risque dans localStorage)
+      const [medals, setMedals] = useState(() => {
+        try {
+          const saved = localStorage.getItem('semaine20_medals');
+          return saved ? JSON.parse(saved) : { angles: false, droites: false, polygones: false };
+        } catch (e) {
+          return { angles: false, droites: false, polygones: false };
+        }
+      });
+
+      const awardMedal = (key) => {
+        setMedals((prev) => {
+          const updated = { ...prev, [key]: true };
+          try {
+            localStorage.setItem('semaine20_medals', JSON.stringify(updated));
+          } catch (e) { /* Ignore */ }
+          return updated;
+        });
+        setConfetti(true);
+        setTimeout(() => setConfetti(false), 3200);
+      };
+
+      const setSubTabFor = (tab, val) => {
+        setSubTabs((prev) => ({ ...prev, [tab]: val }));
+      };
+
+      const medalCount = Object.values(medals).filter(Boolean).length;
+
+      const mainTabs = [
+        { id: 'angles', icon: '📐', label: 'Les angles', earned: medals.angles },
+        { id: 'droites', icon: '🛤️', label: 'Les droites parallèles et perpendiculaires', earned: medals.droites },
+        { id: 'polygones', icon: '🔷', label: 'Les polygones', earned: medals.polygones },
+      ];
+
+      return (
+        <ErrorBoundary>
+          <div className="min-h-screen pb-14">
+            <ConfettiOverlay active={confetti} />
+
+            {/* EN-TÊTE AVENTURE */}
+            <header className="bg-gradient-to-r from-explorer-800 via-explorer-700 to-teal-700 text-white shadow-lg border-b-8 border-treasure-500">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 md:py-6 flex flex-col lg:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-4 text-center sm:text-left">
+                  <ExplorerBadge mood={medalCount === 3 ? 'cheer' : 'happy'} size={74} />
+                  <div>
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+                      <span className="bg-treasure-400 text-slate-900 font-extrabold px-3 py-0.5 rounded-full text-sm md:text-base uppercase tracking-wide">
+                        2e Cycle • 3e et 4e année
+                      </span>
+                      <span className="bg-white/20 text-white font-bold px-3 py-0.5 rounded-full text-sm md:text-base">
+                        Aventure Narrative
+                      </span>
+                    </div>
+                    <h1 className="text-2xl sm:text-3xl md:text-4xl font-display font-bold leading-tight">
+                      Semaine 20 : Les angles, les droites et les polygones
+                    </h1>
+                  </div>
+                </div>
+
+                {/* Compteur de médailles & bouton Son */}
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <div className="flex items-center gap-2 bg-white/15 border-2 border-treasure-400 px-4 py-2.5 rounded-2xl text-lg md:text-xl font-display font-bold">
+                    <span>{medals.angles ? '🏅' : '⚪'}</span>
+                    <span>{medals.droites ? '🏅' : '⚪'}</span>
+                    <span>{medals.polygones ? '🏅' : '⚪'}</span>
+                    <span className="ml-1 text-treasure-100">{medalCount} / 3 médailles</span>
+                  </div>
+                  <button
+                    onClick={() => setSoundOn((s) => !s)}
+                    className="btn-adventure bg-white/20 hover:bg-white/30 border-2 border-white/50 px-4 py-2.5 rounded-2xl text-lg md:text-xl font-bold cursor-pointer"
+                    aria-label="Activer ou couper le son"
+                  >
+                    {soundOn ? '🔊 Son' : '🔇 Muet'}
+                  </button>
+                </div>
+              </div>
+            </header>
+
+            {/* NAVIGATION PRINCIPALE PAR 3 ONGLETS GÉANTS */}
+            <nav className="max-w-7xl mx-auto px-4 sm:px-6 mt-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
+                {mainTabs.map((t) => {
+                  const isActive = activeTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => { SoundManager.click(soundOn); setActiveTab(t.id); }}
+                      className={`btn-adventure flex items-center justify-center gap-3 px-4 py-4 md:py-5 rounded-3xl font-display font-bold text-xl md:text-2xl border-4 cursor-pointer text-center leading-tight ${
+                        isActive
+                          ? 'bg-treasure-500 text-slate-950 border-treasure-700 shadow-[0_6px_0_#B45309] scale-[1.01]'
+                          : 'bg-white text-slate-800 border-amber-300 hover:bg-amber-50 shadow-[0_5px_0_#E2D2B5]'
+                      }`}
+                    >
+                      <span className="text-3xl shrink-0">{t.icon}</span>
+                      <span>{t.label}</span>
+                      {t.earned && <span className="text-2xl shrink-0">🏅</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
+
+            {/* CONTENU DYNAMIQUE DE L'ONGLET ACTIF */}
+            <main className="max-w-7xl mx-auto px-4 sm:px-6 mt-6 space-y-6">
+              {activeTab === 'angles' && (
+                <section className="animate-pop">
+                  <MissionBanner
+                    icon="🧭"
+                    title="Mission 1 : Le secret de la boussole"
+                    story="Léo l’exploratrice découvre une porte antique ! Pour l’ouvrir, elle doit reconnaître les angles droits, aigus et obtus."
+                    completed={medals.angles}
+                  />
+                  <SubNav
+                    active={subTabs.angles}
+                    onChange={(v) => setSubTabFor('angles', v)}
+                    soundOn={soundOn}
+                    labels={{ theorie: 'Découverte', labo: 'Laboratoire', quiz: 'Défi QCM' }}
+                  />
+                  {subTabs.angles === 'theorie' && <AnglesTheory soundOn={soundOn} />}
+                  {subTabs.angles === 'labo' && <AnglesLab soundOn={soundOn} />}
+                  {subTabs.angles === 'quiz' && (
+                    <AnglesQuiz soundOn={soundOn} onCompleteMedal={() => awardMedal('angles')} />
+                  )}
+                </section>
+              )}
+
+              {activeTab === 'droites' && (
+                <section className="animate-pop">
+                  <MissionBanner
+                    icon="🌉"
+                    title="Mission 2 : Les ponts du temple"
+                    story="Pour traverser la rivière mystérieuse, Léo doit réparer les poutres en vérifiant les droites parallèles (//), perpendiculaires (⊥) et sécantes !"
+                    completed={medals.droites}
+                  />
+                  <SubNav
+                    active={subTabs.droites}
+                    onChange={(v) => setSubTabFor('droites', v)}
+                    soundOn={soundOn}
+                    labels={{ theorie: 'Découverte', labo: 'Atelier & Quadrillage', quiz: 'Défi QCM' }}
+                  />
+                  {subTabs.droites === 'theorie' && <LinesTheory soundOn={soundOn} />}
+                  {subTabs.droites === 'labo' && <LinesLab soundOn={soundOn} />}
+                  {subTabs.droites === 'quiz' && (
+                    <LinesQuiz soundOn={soundOn} onCompleteMedal={() => awardMedal('droites')} />
+                  )}
+                </section>
+              )}
+
+              {activeTab === 'polygones' && (
+                <section className="animate-pop">
+                  <MissionBanner
+                    icon="🏛️"
+                    title="Mission 3 : Le sanctuaire des figures"
+                    story="Bravo, te voilà devant la salle aux mosaïques ! Explore les figures planes, les polygones convexes ou non convexes et les quadrilatères."
+                    completed={medals.polygones}
+                  />
+                  <SubNav
+                    active={subTabs.polygones}
+                    onChange={(v) => setSubTabFor('polygones', v)}
+                    soundOn={soundOn}
+                    labels={{ theorie: 'Découverte', labo: 'Jeu de tri', quiz: 'Défi QCM' }}
+                  />
+                  {subTabs.polygones === 'theorie' && <PolygonsTheory soundOn={soundOn} />}
+                  {subTabs.polygones === 'labo' && <PolygonsLab soundOn={soundOn} />}
+                  {subTabs.polygones === 'quiz' && (
+                    <PolygonsQuiz soundOn={soundOn} onCompleteMedal={() => awardMedal('polygones')} />
+                  )}
+                </section>
+              )}
+            </main>
+
+            {/* PIED DE PAGE DISCRET */}
+            <footer className="max-w-7xl mx-auto px-4 sm:px-6 mt-12 text-center text-slate-600 font-semibold text-lg">
+              L’Expédition de Géométria • Conçu pour le TNI et les tablettes (PFEQ — 2e cycle primaire, Québec)
+            </footer>
+          </div>
+        </ErrorBoundary>
+      );
+    }
+
+    // Montage React 18 sécurisé
+    try {
+      const rootEl = document.getElementById('root');
+      const root = ReactDOM.createRoot(rootEl);
+      root.render(<App />);
+    } catch (err) {
+      document.getElementById('root').innerHTML =
+        '<div style="padding:2rem;font-family:sans-serif;text-align:center;"><h2>Erreur de chargement</h2><p>Vérifie ta connexion Internet pour charger les bibliothèques CDN.</p></div>';
+    }
+  </script>
+</body>
+</html>
